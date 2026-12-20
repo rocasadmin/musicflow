@@ -133,7 +133,7 @@
     <string name="permission_issue_desc">Directories outside Download/ and Documents/ are not supported</string>
     <string name="battery_configuration">Battery configuration</string>
     <string name="battery_configuration_desc">Ignore battery optimization for this app to download in the background</string>
-    <string name="service_title">Seal is downloading…</string>
+    <string name="service_title">MusicFlow is downloading…</string>
     <string name="unknown_error">Unknown error</string>
     <string name="translate">Translate</string>
     <string name="translate_desc">Help translate this app on Hosted Weblate</string>
@@ -452,4 +452,16 @@
     </plurals>
     <string name="musicflow_discography">Original album metadata</string>
     <string name="musicflow_discography_desc">Identify new MP3/M4A downloads using MusicBrainz and Cover Art Archive. Sends title and artist; uncertain matches keep normal downloads.</string>
+    <string name="musicflow_organizer">Organize existing music</string>
+    <string name="musicflow_organizer_desc">Choose up to 100 MP3/M4A files, preview discography matches and save corrected copies. Original files remain unchanged; title and artist are sent to MusicBrainz.</string>
+    <string name="musicflow_pick_files">Choose audio files</string>
+    <string name="musicflow_selected">Selected: %1$d</string>
+    <string name="musicflow_preview">Identify and preview</string>
+    <string name="musicflow_pick_folder">Choose output folder</string>
+    <string name="musicflow_folder_selected">Output folder selected</string>
+    <string name="musicflow_matches">Confident matches: %1$d of %2$d</string>
+    <string name="musicflow_review">Needs manual review — original kept</string>
+    <string name="musicflow_create_copies">Create corrected copies</string>
+    <string name="musicflow_copies_done">Verified copies: %1$d of %2$d</string>
+    <string name="musicflow_organizer_error">Could not complete identification. Try again later.</string>
 </resources>

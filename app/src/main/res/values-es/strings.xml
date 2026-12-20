@@ -122,7 +122,7 @@
     <string name="permission_issue_desc">Directorios fuera de las carpetas «Download/» y «Documents/» no están soportados</string>
     <string name="battery_configuration">Configuración de la batería</string>
     <string name="battery_configuration_desc">Ignorar la optimización de la batería para esta aplicación en segundo plano</string>
-    <string name="service_title">Seal está descargando…</string>
+    <string name="service_title">MusicFlow está descargando…</string>
     <string name="unknown_error">Ha ocurrido un error desconocido</string>
     <string name="translate">Traducir</string>
     <string name="translate_desc">Ayuda a traducir esta aplicación en Hosted Weblate</string>
@@ -448,4 +448,16 @@
     <string name="saved_urls">Enlaces guardados</string>
     <string name="musicflow_discography">Metadatos del álbum original</string>
     <string name="musicflow_discography_desc">Identifica nuevas descargas MP3/M4A con MusicBrainz y Cover Art Archive. Envía título y artista; si hay dudas, descarga normalmente.</string>
+    <string name="musicflow_organizer">Organizar música existente</string>
+    <string name="musicflow_organizer_desc">Selecciona hasta 100 archivos MP3/M4A, revisa las coincidencias discográficas y guarda copias corregidas. Los originales no se modifican; se envían título y artista a MusicBrainz.</string>
+    <string name="musicflow_pick_files">Elegir archivos de audio</string>
+    <string name="musicflow_selected">Seleccionados: %1$d</string>
+    <string name="musicflow_preview">Identificar y revisar</string>
+    <string name="musicflow_pick_folder">Elegir carpeta de destino</string>
+    <string name="musicflow_folder_selected">Carpeta de destino seleccionada</string>
+    <string name="musicflow_matches">Coincidencias confiables: %1$d de %2$d</string>
+    <string name="musicflow_review">Requiere revisión manual — original intacto</string>
+    <string name="musicflow_create_copies">Crear copias corregidas</string>
+    <string name="musicflow_copies_done">Copias verificadas: %1$d de %2$d</string>
+    <string name="musicflow_organizer_error">No se completó la identificación. Inténtalo más tarde.</string>
 </resources>

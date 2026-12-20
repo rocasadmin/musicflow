@@ -308,13 +308,7 @@ object PreferenceUtil {
     fun isNetworkAvailableForDownload() =
         CELLULAR_DOWNLOAD.getBoolean() || !App.connectivityManager.isActiveNetworkMetered
 
-    fun isAutoUpdateEnabled(): Boolean {
-        return when {
-            isFDroidBuild() -> false
-            isDebugBuild() -> false
-            else -> AUTO_UPDATE.getBoolean()
-        }
-    }
+    fun isAutoUpdateEnabled(): Boolean = false // Do not install upstream APKs in this derivative.
 
     @DeprecatedSinceApi(api = 33)
     fun getLocaleFromPreference(): Locale? {
