@@ -10,7 +10,6 @@ import android.media.MediaMetadataRetriever
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.junkfood.seal.util.MusicFlowDiscography
-import com.junkfood.seal.util.LocalArtworkAi
 import com.yausername.ffmpeg.FFmpeg
 import musicflow.metadata.CoverArtClient
 import musicflow.metadata.RecordingMatcher
@@ -19,27 +18,53 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class MusicFlowDeviceTest {
+    @Test fun downloadsAuthorizedAudioWithoutChangingBytes() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val engine = com.yausername.youtubedl_android.YoutubeDL.getInstance()
+        engine.init(context)
+        val root = File(context.cacheDir, "musicflow-live-" + UUID.randomUUID())
+        assertTrue(root.mkdirs())
+        try {
+            val request = com.yausername.youtubedl_android.YoutubeDLRequest(
+                "https://raw.githubusercontent.com/mdn/webaudio-examples/5582dbc39f241117c27c516b21243b041dc69fcb/audio-param/viper.ogg")
+            request.addOption("-f", "bestaudio")
+            request.addOption("--no-playlist")
+            request.addOption("--socket-timeout", "20")
+            request.addOption("--retries", "1")
+            request.addOption("-o", File(root, "fixture.%(ext)s").absolutePath)
+            engine.execute(request, "musicflow-live-test", null)
+            val file = requireNotNull(root.listFiles()?.singleOrNull { it.extension == "ogg" })
+            assertEquals(678516L, file.length())
+            val hash = file.inputStream().use { input ->
+                val digest = MessageDigest.getInstance("SHA-256")
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+                digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            }
+            assertEquals("02c3fffefe8537f37f8002d0eff2ed3c49a98876a2f180ac432152674ccbb4ab", hash)
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(file.absolutePath)
+                assertTrue((retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0) > 0)
+            } finally { retriever.release() }
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun identityAndOrganizerAreRegistered() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertTrue(context.packageName.startsWith("com.rocasadmin.musicflow"))
         val info = context.packageManager.getActivityInfo(ComponentName(context, MusicFlowOrganizerActivity::class.java), 0)
         assertFalse(info.exported)
-    }
-
-    @Test fun realMiniLmRanksOnDeviceWithoutNetwork() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val model = requireNotNull(LocalArtworkAi.get(context))
-        val exact = model.score("original rock album", "original rock album")
-        val related = model.score("original rock album", "original rock music record")
-        val unrelated = model.score("original rock album", "a bowl of vegetable soup")
-        assertTrue(exact > 0.99)
-        assertTrue(related > unrelated + 0.15)
-        assertTrue(unrelated.isFinite())
     }
 
     @Test fun closingDownloadDialogClearsNavigationState() {

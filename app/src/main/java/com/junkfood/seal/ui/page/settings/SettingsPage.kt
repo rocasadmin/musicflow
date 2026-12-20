@@ -168,15 +168,6 @@ fun SettingsPage(onNavigateBack: () -> Unit, onNavigateTo: (String) -> Unit) {
                     onNavigateTo(Route.DOWNLOAD_FORMAT)
                 }
             }
-            if (Build.VERSION.SDK_INT >= 26) item {
-                SettingItem(
-                    title = stringResource(R.string.musicflow_organizer),
-                    description = stringResource(R.string.musicflow_organizer_desc),
-                    icon = Icons.Rounded.AudioFile,
-                ) {
-                    context.startActivity(Intent(context, com.junkfood.seal.MusicFlowOrganizerActivity::class.java))
-                }
-            }
             item {
                 SettingItem(
                     title = stringResource(id = R.string.network),
