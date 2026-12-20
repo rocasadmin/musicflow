@@ -1,7 +1,7 @@
 name: MusicFlow Android device validation
 on:
   push:
-    branches: [musicflow/development, musicflow/device-validation]
+    branches: [musicflow/development, musicflow/device-validation, musicflow/independent]
   workflow_dispatch:
 permissions:
   contents: read

@@ -213,7 +213,8 @@ private val StringPreferenceDefaults =
 
 private val BooleanPreferenceDefaults =
     mapOf(
-        FORMAT_SELECTION to true,
+        EXTRACT_AUDIO to true,
+        FORMAT_SELECTION to false,
         CONFIGURE to true,
         CELLULAR_DOWNLOAD to false,
         YT_DLP_AUTO_UPDATE to true,
@@ -240,7 +241,7 @@ private val IntPreferenceDefaults =
         CONVERT_SUBTITLE to NOT_SPECIFIED,
         DOWNLOAD_TYPE_INITIALIZATION to USE_PREVIOUS_SELECTION,
         YT_DLP_UPDATE_CHANNEL to YT_DLP_NIGHTLY,
-        DOWNLOAD_TYPE to DownloadType.Video.ordinal,
+        DOWNLOAD_TYPE to DownloadType.Audio.ordinal,
     )
 
 private val LongPreferenceDefaults = mapOf(YT_DLP_UPDATE_INTERVAL to DEFAULT_INTERVAL)
@@ -299,7 +300,7 @@ object PreferenceUtil {
     ): DownloadType? {
         return if (usePreviousType) {
             DownloadType.entries.firstOrNull { it.ordinal == DOWNLOAD_TYPE.getInt() }
-                ?: DownloadType.Video
+                ?: DownloadType.Audio
         } else {
             null
         }

@@ -1,12 +1,12 @@
 name: MusicFlow Android integration CI
 on:
   push:
-    branches: [musicflow/development]
+    branches: [musicflow/development, musicflow/independent]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: musicflow-development-build
+  group: musicflow-build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -35,6 +35,7 @@ jobs:
           for t in RecordingMatcherTest MusicBrainzQueryTest MetadataTransportTest MusicBrainzResolverTest CoverArtClientTest ArtworkResolverTest WordPieceTokenizerTest; do
             java -cp /tmp/musicflow-core musicflow.metadata.$t
           done
+          java -cp /tmp/musicflow-core musicflow.audio.OriginalAudioPolicyTest
       - name: Assemble MusicFlow debug APK
         run: |
           chmod +x gradlew

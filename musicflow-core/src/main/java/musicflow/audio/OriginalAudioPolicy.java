@@ -2,6 +2,9 @@
 package musicflow.audio;
 
 import java.util.List;
+import java.io.File;
+import java.io.IOException;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
 
@@ -13,9 +16,29 @@ import java.util.Set;
 public final class OriginalAudioPolicy {
     private OriginalAudioPolicy() {}
 
+    public static final String FORMAT = "bestaudio";
+    public static final String PATH_MARKER = "MUSICFLOW_FINAL_PATH:";
+    public static final String PATH_PRINT = "after_move:" + PATH_MARKER + "%(filepath)j";
+
     public static List<String> downloadArguments(boolean playlist) {
-        return List.of("--format", "bestaudio", playlist ? "--yes-playlist" : "--no-playlist",
-                "--no-overwrites", "--print", "after_move:filepath", "--no-simulate");
+        return Arrays.asList("--format", FORMAT, playlist ? "--yes-playlist" : "--no-playlist",
+                "--no-overwrites", "--print", PATH_PRINT, "--no-simulate", "--progress");
+    }
+
+    /** Return only a real, nonempty final path underneath the selected root. */
+    public static File verifiedOutput(File root, String reportedPath) throws IOException {
+        if (reportedPath == null || reportedPath.trim().isEmpty()) throw new IOException("No output reported");
+        File input = new File(reportedPath);
+        if (!input.isAbsolute()) throw new IOException("Output path not absolute");
+        File canonicalRoot = root.getCanonicalFile();
+        File target = input.getCanonicalFile();
+        if (!target.getPath().startsWith(canonicalRoot.getPath() + File.separator)
+                || !target.isFile() || target.length() <= 0)
+            throw new IOException("Missing or out-of-directory audio output");
+        String name = target.getName().toLowerCase(Locale.ROOT);
+        if (name.endsWith(".part") || name.endsWith(".tmp") || name.endsWith(".ytdl"))
+            throw new IOException("Incomplete audio output");
+        return target;
     }
 
     public enum Fidelity { LOSSLESS_CODEC, LOSSY_CODEC, UNKNOWN }

@@ -45,6 +45,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.Locale
+import musicflow.audio.OriginalAudioPolicy
 
 object DownloadUtil {
 
@@ -683,8 +684,14 @@ object DownloadUtil {
             val pathBuilder = StringBuilder()
             val outputBuilder = StringBuilder()
             var musicflowStage: MusicFlowDiscography.Stage? = null
+            // Ordinary audio-only downloads preserve the source bitstream. Optional
+            // enrichment is a separate stage, so it cannot prevent publication.
+            val preserveOriginal = extractAudio && !convertAudio && formatIdString.isEmpty() &&
+                !useCustomAudioPreset && !formatSorting && !privateMode && !privateDirectory &&
+                !sdcard && !splitByChapter && videoClips.isEmpty() && !downloadSubtitle &&
+                !createThumbnail && !sponsorBlock && newTitle.isEmpty()
 
-            request
+            val downloadResponse = request
                 .apply {
                     addOption("--no-mtime")
                     //                addOption("-v")
@@ -741,11 +748,19 @@ object DownloadUtil {
                     if (extractAudio || (videoInfo.vcodec == "none")) {
                         if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
                         else pathBuilder.append(audioDownloadDir)
-                        addOptionsForAudioDownloads(
-                            id = videoInfo.id,
-                            preferences = downloadPreferences,
-                            playlistUrl = playlistUrl,
-                        )
+                        if (preserveOriginal) {
+                            addOption("-f", OriginalAudioPolicy.FORMAT)
+                            addOption("--no-overwrites")
+                            addOption("--print", OriginalAudioPolicy.PATH_PRINT)
+                            addOption("--no-simulate")
+                            addOption("--progress")
+                        } else {
+                            addOptionsForAudioDownloads(
+                                id = videoInfo.id,
+                                preferences = downloadPreferences,
+                                playlistUrl = playlistUrl,
+                            )
+                        }
                     } else {
                         if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
                         else pathBuilder.append(videoDownloadDir)
@@ -835,7 +850,19 @@ object DownloadUtil {
                             sdcardUri = sdcardUri,
                         )
                     } else Result.failure(th)
+                }.getOrThrow()
+            if (preserveOriginal) {
+                return runCatching {
+                    val finalPaths = downloadResponse.out.lineSequence()
+                        .filter { it.startsWith(OriginalAudioPolicy.PATH_MARKER) }
+                        .map { jsonFormat.decodeFromString<String>(it.removePrefix(OriginalAudioPolicy.PATH_MARKER)) }
+                        .map { OriginalAudioPolicy.verifiedOutput(File(pathBuilder.toString()), it).absolutePath }
+                        .distinct().toList()
+                    check(finalPaths.isNotEmpty()) { "MusicFlow: engine did not report a verified final audio file" }
+                    MediaScannerConnection.scanFile(context, finalPaths.toTypedArray(), null, null)
+                    insertInfoIntoDownloadHistory(videoInfo, finalPaths)
                 }
+            }
             musicflowStage?.let { stage ->
                 return runCatching {
                     val finished = try {
