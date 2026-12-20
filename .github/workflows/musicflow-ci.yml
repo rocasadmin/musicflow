@@ -52,7 +52,7 @@ jobs:
           mkdir -p deliverable
           cp "$apk" deliverable/MusicFlow-arm64-debug.apk
           cd deliverable
-          sha256sum MusicFlow-arm64-debug.apk > SHA256SUMS.txt
+          sha256sum MusicFlow-arm64-debug.apk | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: musicflow-debug
