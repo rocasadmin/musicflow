@@ -3,6 +3,8 @@ package com.junkfood.seal.util
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabase.OPEN_READONLY
 import android.media.MediaCodecList
+import android.media.MediaScannerConnection
+import java.io.File
 import android.os.Build
 import android.util.Log
 import android.webkit.CookieManager
@@ -680,6 +682,7 @@ object DownloadUtil {
             val request = YoutubeDLRequest(url)
             val pathBuilder = StringBuilder()
             val outputBuilder = StringBuilder()
+            var musicflowStage: MusicFlowDiscography.Stage? = null
 
             request
                 .apply {
@@ -760,10 +763,26 @@ object DownloadUtil {
                         pathBuilder.append("/${videoInfo.extractorKey}")
                     }
 
+                    if (MUSICFLOW_DISCOGRAPHY.getBoolean() && embedMetadata && convertAudio &&
+                        audioConvertFormat in setOf(CONVERT_MP3, CONVERT_M4A) &&
+                        (extractAudio || videoInfo.vcodec == "none") &&
+                        !privateMode && !privateDirectory && !sdcard && !splitByChapter &&
+                        videoClips.isEmpty() && !downloadSubtitle && !createThumbnail &&
+                        !sponsorBlock && newTitle.isEmpty() && formatIdString.isEmpty()
+                    ) {
+                        MusicFlowDiscography.resolve(videoInfo)?.let { match ->
+                            musicflowStage = runCatching {
+                                MusicFlowDiscography.createStage(
+                                    File(pathBuilder.toString()), match,
+                                    playlistItem.takeIf { it > 0 } ?: videoInfo.playlistIndex ?: 0,
+                                )
+                            }.getOrNull()
+                        }
+                    }
                     if (sdcard) {
                         addOption("-P", context.getSdcardTempDir(videoInfo.id).absolutePath)
                     } else {
-                        addOption("-P", pathBuilder.toString())
+                        addOption("-P", musicflowStage?.dir?.absolutePath ?: pathBuilder.toString())
                     }
 
                     videoClips.forEach {
@@ -784,7 +803,9 @@ object DownloadUtil {
                     }
 
                     val output =
-                        if (splitByChapter) {
+                        if (musicflowStage != null) {
+                            "%(id)s.%(ext)s"
+                        } else if (splitByChapter) {
                             OUTPUT_TEMPLATE_SPLIT
                         } else if (videoClips.isEmpty()) {
                             outputTemplate
@@ -815,6 +836,16 @@ object DownloadUtil {
                         )
                     } else Result.failure(th)
                 }
+            musicflowStage?.let { stage ->
+                return runCatching {
+                    val finished = MusicFlowDiscography.finish(context, stage)
+                    MediaScannerConnection.scanFile(context, arrayOf(finished.absolutePath), null, null)
+                    insertInfoIntoDownloadHistory(
+                        videoInfo.copy(title = stage.match.title(), uploader = stage.match.artist()),
+                        listOf(finished.absolutePath),
+                    )
+                }
+            }
             return onFinishDownloading(
                 preferences = this,
                 videoInfo = videoInfo,

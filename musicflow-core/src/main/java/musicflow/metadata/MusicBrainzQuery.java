@@ -14,8 +14,9 @@ public final class MusicBrainzQuery {
     }
     public static String recordingSearch(String title, String artist) {
         String query = "recording:" + phrase(title) + " AND artist:" + phrase(artist);
-        return "https://musicbrainz.org/ws/2/recording?fmt=json&limit=100&query=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
+        return "https://musicbrainz.org/ws/2/recording?fmt=json&limit=100&query=" + encode(query);
     }
+    private static String encode(String s) { try { return URLEncoder.encode(s, StandardCharsets.UTF_8.name()); } catch(java.io.UnsupportedEncodingException e) { throw new AssertionError(e); } }
     private static String mbid(String id) {
         if (id == null || !id.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")) throw new IllegalArgumentException("Invalid MBID");
         return UUID.fromString(id).toString();

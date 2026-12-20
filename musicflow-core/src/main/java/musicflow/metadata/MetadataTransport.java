@@ -34,7 +34,7 @@ public final class MetadataTransport {
             long now=clock.now(); if(next>now) clock.sleep(next-now);
             next=clock.now()+1100;
             Reply r=backend.get(url,agent);
-            if(r.status==200){cache.put(url,new Entry(r.body,clock.now()));return r.body;}
+            if(r.status==200){BoundedJson.parse(r.body);cache.put(url,new Entry(r.body,clock.now()));return r.body;}
             if(r.status!=429 && r.status!=503) throw new IOException("Metadata HTTP "+r.status);
             long delay=Math.max(2000L<<i,Math.min(r.retrySeconds,86400)*1000);
             next=Math.max(next,clock.now()+delay);

@@ -101,6 +101,7 @@ const val OUTPUT_TEMPLATE = "output_template"
 const val CUSTOM_OUTPUT_TEMPLATE = "custom_output_template"
 const val DOWNLOAD_ARCHIVE = "download_archive"
 const val EMBED_METADATA = "embed_metadata"
+const val MUSICFLOW_DISCOGRAPHY = "musicflow_discography"
 const val RESTRICT_FILENAMES = "restrict_filenames"
 const val AV1_HARDWARE_ACCELERATED = "av1_hardware_accelerated"
 const val FORCE_IPV4 = "force_ipv4"
@@ -217,6 +218,7 @@ private val BooleanPreferenceDefaults =
         YT_DLP_AUTO_UPDATE to true,
         NOTIFICATION to true,
         EMBED_METADATA to true,
+        MUSICFLOW_DISCOGRAPHY to false,
         USE_CUSTOM_AUDIO_PRESET to false,
     )
 

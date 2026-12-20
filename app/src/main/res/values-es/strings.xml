@@ -446,4 +446,6 @@
     <string name="add_to">Añadir a %1$s</string>
     <string name="add_new_url">Añadir nuevo enlace</string>
     <string name="saved_urls">Enlaces guardados</string>
+    <string name="musicflow_discography">Metadatos del álbum original</string>
+    <string name="musicflow_discography_desc">Identifica nuevas descargas MP3/M4A con MusicBrainz y Cover Art Archive. Envía título y artista; si hay dudas, descarga normalmente.</string>
 </resources>

@@ -43,7 +43,7 @@ public final class RecordingMatcher {
 
     private static Set<String> variants(String key) {
         Set<String> result = new HashSet<>();
-        for (String variant : List.of("live", "acoustic", "remaster", "remastered", "remix",
+        for (String variant : Arrays.asList("live", "acoustic", "remaster", "remastered", "remix",
                                      "instrumental", "demo", "radio edit", "alternate", "cover",
                                      "karaoke", "extended", "mono", "stereo", "session")) {
             if ((" " + key + " ").contains(" " + variant + " ")) {
@@ -52,7 +52,7 @@ public final class RecordingMatcher {
         }
         return result;
     }
-    private static boolean nonblank(String value) { return value != null && !value.isBlank(); }
+    private static boolean nonblank(String value) { return value != null && !value.trim().isEmpty(); }
 
     public static Result match(Input input, Collection<Candidate> candidates) {
         Objects.requireNonNull(input);
@@ -81,7 +81,7 @@ public final class RecordingMatcher {
         List<Candidate> releases = matches.values().iterator().next();
         Comparator<Candidate> preference = Comparator.comparing(Candidate::compilation)
               .thenComparingInt(Candidate::year);
-        Candidate best = releases.stream().min(preference).orElseThrow();
+        Candidate best = releases.stream().min(preference).orElseThrow(IllegalStateException::new);
         boolean releaseTie = releases.stream().anyMatch(c -> preference.compare(c,best) == 0
             && !c.releaseId().equals(best.releaseId()));
         if (releaseTie) return new Result(Status.AMBIGUOUS, null, "Several equally plausible original releases");
@@ -93,8 +93,8 @@ public final class RecordingMatcher {
     public static String safeComponent(String input) {
         if (input == null) return "Unknown";
         String safe = input.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_")
-                .strip().replaceAll("[. ]+$", "");
-        if (safe.isBlank() || safe.equals(".") || safe.equals("..")) return "Unknown";
+                .trim().replaceAll("[. ]+$", "");
+        if (safe.trim().isEmpty() || safe.equals(".") || safe.equals("..")) return "Unknown";
         if (safe.matches("(?i)^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?$")) safe = "_" + safe;
         int codePoints = safe.codePointCount(0, safe.length());
         if (codePoints > 100) safe = safe.substring(0, safe.offsetByCodePoints(0, 100));

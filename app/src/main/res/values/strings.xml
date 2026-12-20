@@ -450,4 +450,6 @@
         <item quantity="one">%d audio</item>
         <item quantity="other">%d audios</item>
     </plurals>
+    <string name="musicflow_discography">Original album metadata</string>
+    <string name="musicflow_discography_desc">Identify new MP3/M4A downloads using MusicBrainz and Cover Art Archive. Sends title and artist; uncertain matches keep normal downloads.</string>
 </resources>
