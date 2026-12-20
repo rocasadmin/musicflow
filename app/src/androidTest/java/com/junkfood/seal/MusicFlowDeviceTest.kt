@@ -24,6 +24,35 @@ import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class MusicFlowDeviceTest {
+    @Test fun downloadsPublicDomainAudioAndPlays() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val engine = com.yausername.youtubedl_android.YoutubeDL.getInstance()
+        engine.init(context)
+        FFmpeg.init(context)
+        val root = File(context.cacheDir, "musicflow-live-" + UUID.randomUUID())
+        assertTrue(root.mkdirs())
+        try {
+            // Wikimedia Commons public-domain US national anthem recording.
+            val request = com.yausername.youtubedl_android.YoutubeDLRequest(
+                "https://upload.wikimedia.org/wikipedia/commons/5/5c/The_Star-Spangled_Banner.ogg")
+            request.addOption("-f", "bestaudio")
+            request.addOption("--no-playlist")
+            request.addOption("--socket-timeout", "20")
+            request.addOption("--retries", "1")
+            request.addOption("-o", File(root, "fixture.%(ext)s").absolutePath)
+            val response = engine.execute(request, "musicflow-live-test", null)
+            val audio = root.listFiles()?.singleOrNull { it.extension == "ogg" }
+            assertNotNull("No final Ogg file", audio)
+            val file = requireNotNull(audio)
+            assertTrue(file.length() > 1024)
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(file.absolutePath)
+                assertTrue((retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0) > 0)
+            } finally { retriever.release() }
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun identityAndOrganizerAreRegistered() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertTrue(context.packageName.startsWith("com.rocasadmin.musicflow"))
