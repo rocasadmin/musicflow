@@ -29,6 +29,7 @@ import kotlin.collections.component1
 import kotlin.collections.component2
 import kotlin.collections.set
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
@@ -250,13 +251,13 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         val taskInfo = task.type
         val playlistIndex = if (taskInfo is TypeInfo.Playlist) taskInfo.index else null
         scope
-            .launch(Dispatchers.Default) {
-                DownloadUtil.fetchVideoInfoFromUrl(
+            .launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                runCatching { DownloadUtil.fetchVideoInfoFromUrl(
                         url = url,
                         playlistIndex = playlistIndex,
                         preferences = preferences,
                         taskKey = id,
-                    )
+                    ).getOrThrow() }
                     .onSuccess {
                         info = it
                         downloadState = ReadyWithInfo
@@ -275,7 +276,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         )
                     }
             }
-            .also { job -> downloadState = FetchingInfo(job = job, taskId = id) }
+            .also { job -> downloadState = FetchingInfo(job = job, taskId = id); job.start() }
     }
 
     private fun Task.download() {
@@ -285,8 +286,8 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
             return
         }
         scope
-            .launch(Dispatchers.Default) {
-                DownloadUtil.downloadVideo(
+            .launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                runCatching { DownloadUtil.downloadVideo(
                         videoInfo = info,
                         taskId = id,
                         downloadPreferences = preferences,
@@ -307,7 +308,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                                 else -> {}
                             }
                         },
-                    )
+                    ).getOrThrow() }
                     .onSuccess { pathList ->
                         downloadState = Completed(pathList.firstOrNull())
 
@@ -346,7 +347,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         )
                     }
             }
-            .also { job -> downloadState = Running(job = job, taskId = id) }
+            .also { job -> downloadState = Running(job = job, taskId = id); job.start() }
     }
 
     private fun Task.cancelImpl(): Boolean {
@@ -401,7 +402,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         check(type is TypeInfo.CustomCommand)
         val template = type.template
         scope
-            .launch {
+            .launch(start = CoroutineStart.LAZY) {
                 DownloadUtil.executeCustomCommandTask(url, id, template, preferences) {
                         progressPercentage,
                         _,
@@ -448,6 +449,6 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         )
                     }
             }
-            .also { downloadState = Running(job = it, taskId = id) }
+            .also { downloadState = Running(job = it, taskId = id); it.start() }
     }
 }

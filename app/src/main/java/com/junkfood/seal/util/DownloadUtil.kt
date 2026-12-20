@@ -770,7 +770,7 @@ object DownloadUtil {
                         videoClips.isEmpty() && !downloadSubtitle && !createThumbnail &&
                         !sponsorBlock && newTitle.isEmpty() && formatIdString.isEmpty()
                     ) {
-                        MusicFlowDiscography.resolve(videoInfo)?.let { match ->
+                        runCatching { MusicFlowDiscography.resolve(videoInfo) }.onFailure { Log.w(TAG, "MusicFlow metadata unavailable", it) }.getOrNull()?.let { match ->
                             musicflowStage = runCatching {
                                 MusicFlowDiscography.createStage(
                                     File(pathBuilder.toString()), match,
@@ -838,7 +838,13 @@ object DownloadUtil {
                 }
             musicflowStage?.let { stage ->
                 return runCatching {
-                    val finished = MusicFlowDiscography.finish(context, stage)
+                    val finished = try {
+                        MusicFlowDiscography.finish(context, stage)
+                    } catch (e: Exception) {
+                        if (Thread.currentThread().isInterrupted || e is kotlinx.coroutines.CancellationException) throw e
+                        Log.w(TAG, "MusicFlow enrichment failed; recovering original audio", e)
+                        MusicFlowDiscography.recoverOriginal(stage)
+                    }
                     MediaScannerConnection.scanFile(context, arrayOf(finished.absolutePath), null, null)
                     insertInfoIntoDownloadHistory(
                         videoInfo.copy(title = stage.match.title(), uploader = stage.match.artist()),

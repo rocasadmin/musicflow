@@ -205,6 +205,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
             else -> {}
         }
+        mSheetStateFlow.update { SheetState.InputUrl }
     }
 
     private fun showDialog(action: Action.ShowSheet) {

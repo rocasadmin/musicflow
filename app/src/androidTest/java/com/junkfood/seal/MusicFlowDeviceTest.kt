@@ -42,10 +42,23 @@ class MusicFlowDeviceTest {
         assertTrue(unrelated.isFinite())
     }
 
+    @Test fun closingDownloadDialogClearsNavigationState() {
+        val vm = com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel(
+            com.junkfood.seal.download.FakeDownloaderV2
+        )
+        vm.postAction(com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.Action.ShowSheet(listOf("https://example.org/audio")))
+        assertTrue(vm.sheetStateFlow.value is com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.SheetState.Configure)
+        vm.postAction(com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.Action.HideSheet)
+        assertEquals(com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.SheetValue.Hidden, vm.sheetValueFlow.value)
+        assertEquals(com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.SheetState.InputUrl, vm.sheetStateFlow.value)
+    }
+
+    @Test fun retainsOriginalWhenEnrichmentFails() = verifyCover(false, recover = true)
+
     @Test fun replacesExistingThumbnailWithVerifiedCover() = verifyCover(true)
     @Test fun retainsExistingThumbnailWhenNoCoverFound() = verifyCover(false)
 
-    private fun verifyCover(replace: Boolean) {
+    private fun verifyCover(replace: Boolean, recover: Boolean = false) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         FFmpeg.init(context)
         val root = File(context.cacheDir, "musicflow-test-" + UUID.randomUUID())
@@ -81,7 +94,7 @@ class MusicFlowDeviceTest {
             bitmap.eraseColor(0xff45d6b5.toInt())
             assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes))
             bitmap.recycle()
-            val result = MusicFlowDiscography.finish(context, stage) {
+            val result = if (recover) MusicFlowDiscography.recoverOriginal(stage) else MusicFlowDiscography.finish(context, stage) {
                 if (replace) CoverArtClient.Cover("image/png", bytes.toByteArray()) else null
             }
             assertEquals("007 - Synthetic Artist - Synthetic Track.mp3", result.name)
@@ -89,9 +102,11 @@ class MusicFlowDeviceTest {
             val retriever = MediaMetadataRetriever()
             try {
                 retriever.setDataSource(result.absolutePath)
-                assertEquals("Synthetic Track", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE))
-                assertEquals("Synthetic Artist", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST))
-                assertEquals("Synthetic Album", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM))
+                if (!recover) {
+                    assertEquals("Synthetic Track", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE))
+                    assertEquals("Synthetic Artist", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST))
+                    assertEquals("Synthetic Album", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM))
+                }
                 val embedded = requireNotNull(retriever.embeddedPicture)
                 if (!replace) assertArrayEquals(thumbnail.readBytes(), embedded)
                 else {

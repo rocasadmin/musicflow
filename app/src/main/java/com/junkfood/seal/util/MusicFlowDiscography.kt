@@ -22,7 +22,7 @@ import kotlin.math.abs
 
 /** Opt-in mode for new, ordinary audio downloads only. Never edits existing library files. */
 internal object MusicFlowDiscography {
-    private val transport by lazy { MetadataTransport("MusicFlow/0.0.9 (https://github.com/rocasadmin/musicflow)") }
+    private val transport by lazy { MetadataTransport("MusicFlow/0.0.10 (https://github.com/rocasadmin/musicflow)") }
     private val resolver by lazy { MusicBrainzResolver(transport) }
     private val artworkResolver by lazy { ArtworkResolver(transport, CoverArtClient()) { cover ->
         val bytes = cover.bytes()
@@ -151,6 +151,31 @@ internal object MusicFlowDiscography {
         Files.move(processed.toPath(), target.toPath())
         if (!target.isFile || target.length() <= 0) throw IOException("Cannot verify finalized MusicFlow file")
         // Delete only this task's private staging area after destination verification.
+        stage.dir.deleteRecursively()
+        return target
+    }
+
+    /** Publish the untouched downloaded audio if optional enrichment fails. Never overwrite. */
+    fun recoverOriginal(stage: Stage): File {
+        val root = stage.dir.canonicalFile
+        val audio = root.walkTopDown().filter {
+            it.isFile && it.extension.lowercase() in setOf("mp3", "m4a") &&
+                !it.name.startsWith("verified-") && it.length() > 0 &&
+                it.canonicalPath.startsWith(root.path + File.separator) && !Files.isSymbolicLink(it.toPath())
+        }.toList().singleOrNull() ?: throw IOException("No unambiguous original audio to recover")
+        val targetDir = File(stage.destination, audio.parentFile!!.relativeTo(root).path).canonicalFile
+        if (targetDir != stage.destination && !targetDir.path.startsWith(stage.destination.path + File.separator))
+            throw IOException("Invalid recovery directory")
+        if (!targetDir.isDirectory && !targetDir.mkdirs()) throw IOException("Cannot create recovery directory")
+        val prefix = if (stage.playlistIndex > 0) "%03d - ".format(java.util.Locale.ROOT, stage.playlistIndex) else ""
+        val name = prefix + component(stage.match.artist()) + " - " + component(stage.match.title())
+        val ext = audio.extension.lowercase()
+        var target = File(targetDir, "$name.$ext")
+        var suffix = 1
+        while (target.exists() && suffix <= 999) target = File(targetDir, "$name ($suffix).$ext").also { suffix++ }
+        val size = audio.length()
+        Files.move(audio.toPath(), target.toPath())
+        if (!target.isFile || target.length() != size) throw IOException("Cannot verify recovered audio")
         stage.dir.deleteRecursively()
         return target
     }

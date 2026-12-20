@@ -179,9 +179,7 @@ fun NavigationDrawerSheetContent(
                 label = { Text(stringResource(R.string.download_queue)) },
                 icon = { Icon(Icons.Filled.Download, null) },
                 onClick = {
-                    scope
-                        .launch { onDismissRequest() }
-                        .invokeOnCompletion { onNavigateToRoute(Route.HOME) }
+                    scope.launch { onDismissRequest(); onNavigateToRoute(Route.HOME) }
                 },
                 selected = currentRoute == Route.HOME,
             )
@@ -189,9 +187,7 @@ fun NavigationDrawerSheetContent(
                 label = { Text(stringResource(R.string.downloads_history)) },
                 icon = { Icon(Icons.Outlined.Subscriptions, null) },
                 onClick = {
-                    scope
-                        .launch { onDismissRequest() }
-                        .invokeOnCompletion { onNavigateToRoute(Route.DOWNLOADS) }
+                    scope.launch { onDismissRequest(); onNavigateToRoute(Route.DOWNLOADS) }
                 },
                 selected = currentRoute == Route.DOWNLOADS,
             )
@@ -199,9 +195,7 @@ fun NavigationDrawerSheetContent(
                 label = { Text(stringResource(R.string.custom_command)) },
                 icon = { Icon(Icons.Outlined.Terminal, null) },
                 onClick = {
-                    scope
-                        .launch { onDismissRequest() }
-                        .invokeOnCompletion { onNavigateToRoute(Route.TASK_LIST) }
+                    scope.launch { onDismissRequest(); onNavigateToRoute(Route.TASK_LIST) }
                 },
                 selected = currentRoute == Route.TASK_LIST,
             )
@@ -209,23 +203,11 @@ fun NavigationDrawerSheetContent(
                 label = { Text(stringResource(R.string.settings)) },
                 icon = { Icon(Icons.Outlined.Settings, null) },
                 onClick = {
-                    scope
-                        .launch { onDismissRequest() }
-                        .invokeOnCompletion { onNavigateToRoute(Route.SETTINGS) }
+                    scope.launch { onDismissRequest(); onNavigateToRoute(Route.SETTINGS) }
                 },
                 selected = currentRoute == Route.SETTINGS_PAGE,
             )
 
-            NavigationDrawerItem(
-                label = { Text(stringResource(R.string.sponsor)) },
-                icon = { Icon(Icons.Outlined.VolunteerActivism, null) },
-                onClick = {
-                    scope
-                        .launch { onDismissRequest() }
-                        .invokeOnCompletion { onNavigateToRoute(Route.DONATE) }
-                },
-                selected = currentRoute == Route.DONATE,
-            )
 
             if (showQuickSettings) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
@@ -246,11 +228,7 @@ fun NavigationDrawerSheetContent(
                     label = { Text(stringResource(R.string.general_settings)) },
                     icon = { Icon(Icons.Rounded.SettingsApplications, null) },
                     onClick = {
-                        scope
-                            .launch { onDismissRequest() }
-                            .invokeOnCompletion {
-                                onNavigateToRoute(Route.GENERAL_DOWNLOAD_PREFERENCES)
-                            }
+                        scope.launch { onDismissRequest(); onNavigateToRoute(Route.GENERAL_DOWNLOAD_PREFERENCES) }
                     },
                     selected = currentRoute == Route.GENERAL_DOWNLOAD_PREFERENCES,
                 )
@@ -259,9 +237,7 @@ fun NavigationDrawerSheetContent(
                     label = { Text(stringResource(R.string.download_directory)) },
                     icon = { Icon(Icons.Rounded.Folder, null) },
                     onClick = {
-                        scope
-                            .launch { onDismissRequest() }
-                            .invokeOnCompletion { onNavigateToRoute(Route.DOWNLOAD_DIRECTORY) }
+                        scope.launch { onDismissRequest(); onNavigateToRoute(Route.DOWNLOAD_DIRECTORY) }
                     },
                     selected = currentRoute == Route.DOWNLOAD_DIRECTORY,
                 )
@@ -270,9 +246,7 @@ fun NavigationDrawerSheetContent(
                     label = { Text(stringResource(R.string.cookies)) },
                     icon = { Icon(Icons.Rounded.Cookie, null) },
                     onClick = {
-                        scope
-                            .launch { onDismissRequest() }
-                            .invokeOnCompletion { onNavigateToRoute(Route.COOKIE_PROFILE) }
+                        scope.launch { onDismissRequest(); onNavigateToRoute(Route.COOKIE_PROFILE) }
                     },
                     selected = currentRoute == Route.COOKIE_PROFILE,
                 )
@@ -281,9 +255,7 @@ fun NavigationDrawerSheetContent(
                     label = { Text(stringResource(R.string.trouble_shooting)) },
                     icon = { Icon(Icons.Rounded.BugReport, null) },
                     onClick = {
-                        scope
-                            .launch { onDismissRequest() }
-                            .invokeOnCompletion { onNavigateToRoute(Route.TROUBLESHOOTING) }
+                        scope.launch { onDismissRequest(); onNavigateToRoute(Route.TROUBLESHOOTING) }
                     },
                     selected = currentRoute == Route.TROUBLESHOOTING,
                 )
@@ -292,9 +264,7 @@ fun NavigationDrawerSheetContent(
                     label = { Text(stringResource(R.string.about)) },
                     icon = { Icon(Icons.Rounded.Info, null) },
                     onClick = {
-                        scope
-                            .launch { onDismissRequest() }
-                            .invokeOnCompletion { onNavigateToRoute(Route.ABOUT) }
+                        scope.launch { onDismissRequest(); onNavigateToRoute(Route.ABOUT) }
                     },
                     selected = currentRoute == Route.ABOUT,
                 )
@@ -395,7 +365,7 @@ fun NavigationRailContent(
             },
             modifier = Modifier,
             selected = currentTopDestination == Route.SETTINGS_PAGE,
-            onClick = { onNavigateToRoute(Route.SETTINGS_PAGE) },
+            onClick = { onNavigateToRoute(Route.SETTINGS) },
         )
     }
 }

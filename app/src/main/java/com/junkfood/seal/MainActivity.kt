@@ -32,6 +32,9 @@ class MainActivity : AppCompatActivity() {
             runBlocking { setLanguage(PreferenceUtil.getLocaleFromPreference()) }
         }
         enableEdgeToEdge()
+        if (savedInstanceState == null) intent.getSharedURL()?.let { url ->
+            dialogViewModel.postAction(DownloadDialogViewModel.Action.ShowSheet(listOf(url)))
+        }
 
         context = this.baseContext
         setContent {
