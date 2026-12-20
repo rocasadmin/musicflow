@@ -1,0 +1,2 @@
+v0.0.4 — 2026-12-19 Mazatlan
+20 new synthetic fixture checks passed (MusicBrainzResolverTest). Compiled all core Java sources using JDK 21 compiler module, -source 17 -target 17; --release 17 unsupported by installed runtime. No Android build, live API, or APK validated. Conservative handling: exact matching, bounded complete pagination, official non-compilation albums, reject ambiguous candidates, missing track data and multi-disc releases. Next: integrate Android-compatible network/JSON and cover art. GPL preserved.
