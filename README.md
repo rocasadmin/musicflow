@@ -19,3 +19,6 @@ JDK 21 and Android SDK 35 are required.
 ./gradlew :app:assembleGenericDebug
 ```
 See [standalone metadata core](musicflow-core/README.md) and [GNU GPL v3](LICENSE). Upstream source baseline: 5a4f5fb920e668424b4ffffa321d36f269c2e019. The upstream README is preserved in the upstream history. All original upstream contributor notices remain applicable.
+
+## v0.0.8 artwork
+Original release (1200 then 500), same album release group, other official editions of that group, independently verified public-domain/CC0 Wikimedia Commons cover, then an official single for the exact recording. A bounded in-memory cache avoids repeat successful lookups. The original album tags remain unchanged even if a single cover is used. If no trusted cover is found, the existing thumbnail is retained. The selected JPEG is stream-copied and its embedded bytes are verified before finalization. No paid AI API is used; no invented artwork. Wikimedia coverage is limited to confirmed cover categories and public-domain/CC0 images. Use only artwork and audio you are authorized to use.

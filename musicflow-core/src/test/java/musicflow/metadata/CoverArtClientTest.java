@@ -28,6 +28,8 @@ public class CoverArtClientTest {
         reject(u->reply(200,null,"image/png",JPG));
         reject(u->reply(200,null,"image/jpeg",new byte[2097153]));
         reject(u->reply(503,null,null,null));
+        check(new CoverArtClient(u->reply(200,null,"application/octet-stream",JPG)).front(ID).mime().equals("image/jpeg"));
+        check(new CoverArtClient(u->{check(u.getPath().equals("/release-group/"+ID+"/front-1200"));return reply(200,null,"image/jpeg",JPG);}).group(ID,true)!=null);
         System.out.println(passed+" new cover checks passed");
     }
 }

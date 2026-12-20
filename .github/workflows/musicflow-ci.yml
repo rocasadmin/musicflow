@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p /tmp/musicflow-core
           javac --release 17 -d /tmp/musicflow-core $(find musicflow-core/src -name '*.java')
-          for t in RecordingMatcherTest MusicBrainzQueryTest MetadataTransportTest MusicBrainzResolverTest CoverArtClientTest; do
+          for t in RecordingMatcherTest MusicBrainzQueryTest MetadataTransportTest MusicBrainzResolverTest CoverArtClientTest ArtworkResolverTest; do
             java -cp /tmp/musicflow-core musicflow.metadata.$t
           done
       - name: Assemble MusicFlow debug APK

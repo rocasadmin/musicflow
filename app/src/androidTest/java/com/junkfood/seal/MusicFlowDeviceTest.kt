@@ -4,6 +4,8 @@ package com.junkfood.seal
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -28,7 +30,10 @@ class MusicFlowDeviceTest {
         assertFalse(info.exported)
     }
 
-    @Test fun writesAndVerifiesSyntheticAudioAndCoverWithoutNetwork() {
+    @Test fun replacesExistingThumbnailWithVerifiedCover() = verifyCover(true)
+    @Test fun retainsExistingThumbnailWhenNoCoverFound() = verifyCover(false)
+
+    private fun verifyCover(replace: Boolean) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         FFmpeg.init(context)
         val root = File(context.cacheDir, "musicflow-test-" + UUID.randomUUID())
@@ -43,10 +48,16 @@ class MusicFlowDeviceTest {
             val source = File(stage.dir, "fixture.mp3")
             val pcm = File(root, "fixture.pcm")
             pcm.writeBytes(ByteArray(44100 * 2 * 2))
+            val thumbnail = File(root, "thumbnail.jpg")
+            val old = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+            old.eraseColor(Color.RED)
+            thumbnail.outputStream().use { assertTrue(old.compress(Bitmap.CompressFormat.JPEG, 92, it)) }
+            old.recycle()
             val pkg = File(context.noBackupFilesDir, "youtubedl-android/packages")
             val process = ProcessBuilder(encode.absolutePath, "-nostdin", "-v", "error", "-n",
                 "-f", "s16le", "-ar", "44100", "-ac", "1", "-i", pcm.absolutePath,
-                "-c:a", "libmp3lame", source.absolutePath).apply {
+                "-i", thumbnail.absolutePath, "-map", "0:a:0", "-map", "1:v:0",
+                "-c:a", "libmp3lame", "-c:v", "copy", "-disposition:v:0", "attached_pic", source.absolutePath).apply {
                 environment()["LD_LIBRARY_PATH"] = listOf("python", "ffmpeg").joinToString(":") { File(pkg, "$it/usr/lib").absolutePath }
                 redirectErrorStream(true)
                 redirectOutput(File(root, "encode.log"))
@@ -59,7 +70,7 @@ class MusicFlowDeviceTest {
             assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes))
             bitmap.recycle()
             val result = MusicFlowDiscography.finish(context, stage) {
-                CoverArtClient.Cover("image/png", bytes.toByteArray())
+                if (replace) CoverArtClient.Cover("image/png", bytes.toByteArray()) else null
             }
             assertEquals("007 - Synthetic Artist - Synthetic Track.mp3", result.name)
             assertFalse(stage.dir.exists())
@@ -69,7 +80,16 @@ class MusicFlowDeviceTest {
                 assertEquals("Synthetic Track", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE))
                 assertEquals("Synthetic Artist", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST))
                 assertEquals("Synthetic Album", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM))
-                assertTrue(retriever.embeddedPicture?.isNotEmpty() == true)
+                val embedded = requireNotNull(retriever.embeddedPicture)
+                if (!replace) assertArrayEquals(thumbnail.readBytes(), embedded)
+                else {
+                    assertFalse(thumbnail.readBytes().contentEquals(embedded))
+                    val picture = requireNotNull(BitmapFactory.decodeByteArray(embedded, 0, embedded.size))
+                    try {
+                        val color = picture.getPixel(16,16)
+                        assertTrue(Color.green(color) > Color.red(color) + 60)
+                    } finally { picture.recycle() }
+                }
             } finally { retriever.release() }
         } finally { root.deleteRecursively() }
     }

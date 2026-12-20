@@ -3,6 +3,9 @@ package com.junkfood.seal.util
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.util.Log
+import musicflow.metadata.ArtworkResolver
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import musicflow.metadata.CoverArtClient
@@ -18,10 +21,14 @@ import kotlin.math.abs
 
 /** Opt-in mode for new, ordinary audio downloads only. Never edits existing library files. */
 internal object MusicFlowDiscography {
-    private val resolver by lazy {
-        MusicBrainzResolver(MetadataTransport("MusicFlow/0.0.5 (https://github.com/rocasadmin/musicflow)"))
-    }
-    private val covers by lazy { CoverArtClient() }
+    private val transport by lazy { MetadataTransport("MusicFlow/0.0.8 (https://github.com/rocasadmin/musicflow)") }
+    private val resolver by lazy { MusicBrainzResolver(transport) }
+    private val artworkResolver by lazy { ArtworkResolver(transport, CoverArtClient()) { cover ->
+        val bytes = cover.bytes()
+        val opt = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opt)
+        opt.outWidth in 100..2048 && opt.outHeight in 100..2048
+    } }
 
     data class Stage(val dir: File, val destination: File, val match: RecordingMatcher.Candidate, val playlistIndex: Int)
 
@@ -52,7 +59,7 @@ internal object MusicFlowDiscography {
         return Stage(dir, root, match, playlistIndex)
     }
 
-    fun finish(context: Context, stage: Stage, artworkProvider: (String) -> CoverArtClient.Cover? = { covers.front(it) }): File {
+    fun finish(context: Context, stage: Stage, artworkProvider: ((String) -> CoverArtClient.Cover?)? = null): File {
         // The directory is uniquely allocated for this task; reject ambiguous or non-audio output.
         val root = stage.dir.canonicalFile
         val audio = root.walkTopDown().filter {
@@ -67,22 +74,39 @@ internal object MusicFlowDiscography {
         val match = stage.match
         val extension = audio.extension.lowercase()
         val processed = File(root, "verified-" + UUID.randomUUID() + "." + extension)
-        val artwork = try { artworkProvider(match.releaseId()) } catch (e: InterruptedException) {
+        val artwork = try {
+            if (artworkProvider != null) artworkProvider(match.releaseId())
+            else artworkResolver.resolve(match)?.also { Log.i("MusicFlowArtwork", "Cover source: " + it.source()) }?.cover()
+        } catch (e: InterruptedException) {
             Thread.currentThread().interrupt(); throw IOException("MusicFlow cancelled", e)
         } catch (_: IOException) { null }
+        val existingPicture = embeddedPicture(audio)
         val art = artwork?.let {
             val bytes = it.bytes()
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
             if (options.outWidth !in 1..2048 || options.outHeight !in 1..2048) null
-            else File(root, "cover." + if (it.mime() == "image/png") "png" else "jpg").apply { writeBytes(bytes) }
+            else {
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                if (bitmap == null) null else try {
+                    val file = File(root, "musicflow-cover.jpg")
+                    file.outputStream().use { out ->
+                        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out))
+                            throw IOException("Cannot encode original artwork")
+                    }
+                    file
+                } finally { bitmap.recycle() }
+            }
         }
+        val expectedPicture = art?.readBytes() ?: existingPicture
+        if (art == null) Log.i("MusicFlowArtwork", if (existingPicture != null) "No verified cover; retaining existing artwork" else "No verified cover; no artwork")
         val bin = File(context.applicationInfo.nativeLibraryDir, "libffmpeg.so")
         if (!bin.isFile || !bin.canExecute()) throw IOException("MusicFlow FFmpeg binary unavailable; original staged audio retained")
         val args = mutableListOf(bin.absolutePath, "-nostdin", "-v", "error", "-n", "-i", audio.absolutePath)
         if (art != null) args += listOf("-i", art.absolutePath)
         args += listOf("-map", "0:a:0", "-c:a", "copy", "-map_metadata", "0")
-        if (art != null) args += listOf("-map", "1:v:0", "-c:v", "mjpeg", "-disposition:v:0", "attached_pic")
+        if (art != null) args += listOf("-map", "1:v:0", "-c:v", "copy", "-disposition:v:0", "attached_pic")
+        else if (existingPicture != null) args += listOf("-map", "0:v:0", "-c:v", "copy", "-disposition:v:0", "attached_pic")
         args += listOf(
             "-metadata", "title=" + match.title(), "-metadata", "artist=" + match.artist(),
             "-metadata", "album=" + match.album(), "-metadata", "date=" + match.year(),
@@ -109,7 +133,7 @@ internal object MusicFlowDiscography {
                 meta.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE) != match.title() ||
                 meta.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST) != match.artist() ||
                 meta.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM) != match.album() ||
-                (art != null && (meta.embeddedPicture?.isNotEmpty() != true)))
+                (expectedPicture != null && (meta.embeddedPicture?.contentEquals(expectedPicture) != true)))
                 throw IOException("MusicFlow tag verification failed; staged audio retained")
         } finally { meta.release() }
         val prefix = if (stage.playlistIndex > 0) "%03d - ".format(java.util.Locale.ROOT, stage.playlistIndex) else ""
@@ -123,6 +147,11 @@ internal object MusicFlowDiscography {
         // Delete only this task's private staging area after destination verification.
         stage.dir.deleteRecursively()
         return target
+    }
+
+    private fun embeddedPicture(file: File): ByteArray? {
+        val meta = MediaMetadataRetriever()
+        return try { meta.setDataSource(file.path); meta.embeddedPicture } finally { meta.release() }
     }
 
     private fun duration(file: File): Long {

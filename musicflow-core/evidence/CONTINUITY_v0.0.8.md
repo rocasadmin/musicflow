@@ -1,0 +1,5 @@
+# v0.0.8 artwork correction
+
+User physical-device feedback: title, artist, album and filename work; YouTube thumbnail remains. Prior source only checked the specific release/front-500. This revision adds exact album release/front-1200 and 500, group and editions, independent Wikimedia Commons approved cover-only fallback, official singles for exact recording, LRU positive cache and byte-level embedded cover verification. Preserve original embedded image when no trusted replacement exists. No change to music identification/playlist or ROCAS. No paid API/AI, no invented artwork.
+
+Local Java checks: 88 passed (14 + 9 + 9 + 20 + 17 + 19), including 22 additional checks versus previous 66. Android device tests updated to actually replace a preexisting red synthetic thumbnail with green artwork and retain previous JPEG when lookup fails. Final Android CI and device results required before delivery. Debug signer may differ from prior APK; do not claim in-place upgrade. Live service searches and physical device verification are pending.
