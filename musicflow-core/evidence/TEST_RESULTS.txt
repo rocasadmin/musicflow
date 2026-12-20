@@ -1,0 +1,16 @@
+PASS strip decoration and normalize apostrophes
+PASS prefer non-compilation earliest release
+PASS do not mislabel live recording
+PASS reject wrong artist
+PASS reject incompatible duration
+PASS don't silently choose competing recordings
+PASS reject equal-ranked releases
+PASS reject compilation-only match
+PASS reject unofficial release
+PASS require known duration
+PASS remove path separators
+PASS reject parent-directory component
+PASS avoid reserved filenames
+PASS preserve version qualifier
+14 tests passed
+Solo pruebas sintéticas del componente Java; no APK ni integración Android.
