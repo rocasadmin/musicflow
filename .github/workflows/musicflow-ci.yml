@@ -1,0 +1,52 @@
+name: MusicFlow baseline Android CI
+on:
+  push:
+    branches: [musicflow/development]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: musicflow-development-build
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Core synthetic tests
+        run: |
+          mkdir -p /tmp/musicflow-core
+          javac --release 17 -d /tmp/musicflow-core $(find musicflow-core/src -name '*.java')
+          for t in RecordingMatcherTest MusicBrainzQueryTest MetadataTransportTest MusicBrainzResolverTest; do
+            java -cp /tmp/musicflow-core musicflow.metadata.$t
+          done
+      - name: Assemble baseline debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleGenericDebug
+      - name: Verify debug APK identity and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$(find app/build/outputs/apk -type f -name '*arm64-v8a*debug*.apk' | head -n 1)"
+          test -n "$apk"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$apksigner" verify --print-certs "$apk"
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          "$aapt" dump badging "$apk" | grep -F "package: name='com.rocasadmin.musicflow.debug'"
+          mkdir -p deliverable
+          cp "$apk" deliverable/MusicFlow-arm64-debug.apk
+          cd deliverable
+          sha256sum MusicFlow-arm64-debug.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: musicflow-baseline-debug
+          path: deliverable/
+          if-no-files-found: error
+          retention-days: 3
