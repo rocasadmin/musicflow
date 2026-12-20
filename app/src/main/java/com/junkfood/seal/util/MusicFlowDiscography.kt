@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Bitmap
 import android.util.Log
 import musicflow.metadata.ArtworkResolver
+import com.junkfood.seal.util.PreferenceUtil.getBoolean
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import musicflow.metadata.CoverArtClient
@@ -21,7 +22,7 @@ import kotlin.math.abs
 
 /** Opt-in mode for new, ordinary audio downloads only. Never edits existing library files. */
 internal object MusicFlowDiscography {
-    private val transport by lazy { MetadataTransport("MusicFlow/0.0.8 (https://github.com/rocasadmin/musicflow)") }
+    private val transport by lazy { MetadataTransport("MusicFlow/0.0.9 (https://github.com/rocasadmin/musicflow)") }
     private val resolver by lazy { MusicBrainzResolver(transport) }
     private val artworkResolver by lazy { ArtworkResolver(transport, CoverArtClient()) { cover ->
         val bytes = cover.bytes()
@@ -76,7 +77,12 @@ internal object MusicFlowDiscography {
         val processed = File(root, "verified-" + UUID.randomUUID() + "." + extension)
         val artwork = try {
             if (artworkProvider != null) artworkProvider(match.releaseId())
-            else artworkResolver.resolve(match)?.also { Log.i("MusicFlowArtwork", "Cover source: " + it.source()) }?.cover()
+            else {
+                val ranker = if (MUSICFLOW_LOCAL_AI.getBoolean()) ArtworkResolver.SemanticRanker { query, title ->
+                    LocalArtworkAi.safeScore(context, query, title)
+                } else null
+                artworkResolver.resolve(match, ranker)?.also { Log.i("MusicFlowArtwork", "Cover source: " + it.source()) }?.cover()
+            }
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt(); throw IOException("MusicFlow cancelled", e)
         } catch (_: IOException) { null }

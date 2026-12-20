@@ -22,13 +22,14 @@ val abiFilterList = (properties["ABI_FILTERS"] as String).split(';')
 
 val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" to 4)
 
-val baseVersionName = "0.0.8"
+val baseVersionName = "0.0.9"
 val currentVersionCode = currentVersion.code.toInt()
 
 android {
     compileSdk = 35
 
     sourceSets.getByName("main").java.srcDir(rootProject.file("musicflow-core/src/main/java"))
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/musicflowAiAssets"))
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -53,7 +54,7 @@ android {
         applicationId = "com.rocasadmin.musicflow"
         minSdk = 24
         targetSdk = 35
-        versionCode = 200_000_160
+        versionCode = 200_000_170
         check(versionCode == currentVersionCode)
 
         versionName = baseVersionName
@@ -167,7 +168,18 @@ ktfmt { kotlinLangStyle() }
 
 kotlin { jvmToolchain(21) }
 
+val prepareMusicFlowAi by tasks.registering(Exec::class) {
+    val script = rootProject.file("scripts/fetch_musicflow_ai.sh")
+    val license = rootProject.file("musicflow-core/licenses/Apache-2.0.txt")
+    val output = layout.buildDirectory.dir("generated/musicflowAiAssets")
+    inputs.files(script, license)
+    outputs.dir(output)
+    commandLine("bash", script.absolutePath, output.get().asFile.absolutePath, license.absolutePath)
+}
+tasks.named("preBuild").configure { dependsOn(prepareMusicFlowAi) }
+
 dependencies {
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     implementation(project(":color"))
 
     implementation(libs.bundles.core)

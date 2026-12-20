@@ -10,6 +10,7 @@ import android.media.MediaMetadataRetriever
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.junkfood.seal.util.MusicFlowDiscography
+import com.junkfood.seal.util.LocalArtworkAi
 import com.yausername.ffmpeg.FFmpeg
 import musicflow.metadata.CoverArtClient
 import musicflow.metadata.RecordingMatcher
@@ -28,6 +29,17 @@ class MusicFlowDeviceTest {
         assertTrue(context.packageName.startsWith("com.rocasadmin.musicflow"))
         val info = context.packageManager.getActivityInfo(ComponentName(context, MusicFlowOrganizerActivity::class.java), 0)
         assertFalse(info.exported)
+    }
+
+    @Test fun realMiniLmRanksOnDeviceWithoutNetwork() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val model = requireNotNull(LocalArtworkAi.get(context))
+        val exact = model.score("original rock album", "original rock album")
+        val related = model.score("original rock album", "original rock music record")
+        val unrelated = model.score("original rock album", "a bowl of vegetable soup")
+        assertTrue(exact > 0.99)
+        assertTrue(related > unrelated + 0.15)
+        assertTrue(unrelated.isFinite())
     }
 
     @Test fun replacesExistingThumbnailWithVerifiedCover() = verifyCover(true)

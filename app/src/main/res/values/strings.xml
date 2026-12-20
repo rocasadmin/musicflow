@@ -464,4 +464,6 @@
     <string name="musicflow_create_copies">Create corrected copies</string>
     <string name="musicflow_copies_done">Verified copies: %1$d of %2$d</string>
     <string name="musicflow_organizer_error">Could not complete identification. Try again later.</string>
+    <string name="musicflow_local_ai">Local AI artwork ranking</string>
+    <string name="musicflow_local_ai_desc">Uses offline MiniLM to rank verified editions and singles. No generated images or paid AI services.</string>
 </resources>

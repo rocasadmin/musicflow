@@ -56,6 +56,21 @@ public class ArtworkResolverTest {
         check(new WikimediaArtwork(client,u->u.contains("wikidata")?wd:commons).cover(GROUP)!=null,"Commons exact group and public-domain cover");
         check(new WikimediaArtwork(client,u->u.contains("wikidata")?wd:commons.replace("Public domain","CC BY-SA")).cover(GROUP)==null,"Commons skip license requiring attribution");
         check(new WikimediaArtwork(client,u->u.contains("wikidata")?wd:commons.replace("Album covers","Portraits")).cover(GROUP)==null,"Commons reject non-cover");
+        String variant=edition(id(30),id(31),"Album","1981","Official",REC).replace("\"title\":\"Album\"","\"title\":\"Album Deluxe Edition\",\"artist-credit\":[{\"name\":\"Artist\"}]");
+        String wrongArtist=variant.replace(id(30),id(32)).replace(id(31),id(33)).replace("\"name\":\"Artist\"","\"name\":\"Other\"");
+        String wrongAlbum=variant.replace(id(30),id(34)).replace(id(31),id(35)).replace("Album Deluxe Edition","Different Album");
+        List<String> probes=new ArrayList<>();
+        r=new ArtworkResolver(u->page(album,variant,wrongArtist,wrongAlbum,single),(i,g,l)->{probes.add(i);return i.equals(id(30))||i.equals(SINGLE)?COVER:null;},c->true);
+        check(r.resolve(MATCH,(q,t)->0.95).source().equals("ai-ranked-original-album"),"AI exact linked alternate group precedes single");
+        check(!probes.contains(id(32))&&!probes.contains(id(34))&&!probes.contains(SINGLE),"AI cannot widen artist or album identity");
+        r=new ArtworkResolver(u->page(album,variant,single),(i,g,l)->i.equals(id(30))||i.equals(SINGLE)?COVER:null,c->true);
+        check(r.resolve(MATCH,(q,t)->Double.NaN).source().equals("official-single"),"unavailable model retains deterministic fallback");
+        r=new ArtworkResolver(u->page(album,variant,single),(i,g,l)->i.equals(id(30))||i.equals(SINGLE)?COVER:null,c->true);
+        check(r.resolve(MATCH,(q,t)->0.20).source().equals("official-single"),"low model confidence does not widen album search");
+        String differentSingle=edition(id(40),id(41),"Single","1978","Official",REC).replace("\"title\":\"Track\"","\"title\":\"Other Side\"");
+        List<String> rankedProbes=new ArrayList<>();
+        r=new ArtworkResolver(u->page(album,differentSingle,single),(i,g,l)->{rankedProbes.add(i);return i.equals(SINGLE)||i.equals(id(40))?COVER:null;},c->true);
+        check(r.resolve(MATCH,(q,t)->t.equals("Track")?0.99:0.15)!=null&&rankedProbes.contains(SINGLE)&&!rankedProbes.contains(id(40)),"AI ranks title-matching official single before unrelated single label");
         System.out.println(passed+" artwork resolver checks passed");
     }
 }
