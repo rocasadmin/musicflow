@@ -52,7 +52,7 @@ internal object MusicFlowDiscography {
         return Stage(dir, root, match, playlistIndex)
     }
 
-    fun finish(context: Context, stage: Stage): File {
+    fun finish(context: Context, stage: Stage, artworkProvider: (String) -> CoverArtClient.Cover? = { covers.front(it) }): File {
         // The directory is uniquely allocated for this task; reject ambiguous or non-audio output.
         val root = stage.dir.canonicalFile
         val audio = root.walkTopDown().filter {
@@ -67,7 +67,7 @@ internal object MusicFlowDiscography {
         val match = stage.match
         val extension = audio.extension.lowercase()
         val processed = File(root, "verified-" + UUID.randomUUID() + "." + extension)
-        val artwork = try { covers.front(match.releaseId()) } catch (e: InterruptedException) {
+        val artwork = try { artworkProvider(match.releaseId()) } catch (e: InterruptedException) {
             Thread.currentThread().interrupt(); throw IOException("MusicFlow cancelled", e)
         } catch (_: IOException) { null }
         val art = artwork?.let {
