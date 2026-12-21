@@ -748,6 +748,9 @@ object DownloadUtil {
                         else pathBuilder.append(audioDownloadDir)
                         if (preserveOriginal) {
                             addOption("-f", OriginalAudioPolicy.FORMAT)
+                            addOption("--extract-audio")
+                            addOption("--audio-format", "best")
+                            addOption("--postprocessor-args", "ExtractAudio+ffmpeg_o:-c:a copy")
                             addOption("--no-overwrites")
                             addOption("--print", OriginalAudioPolicy.PATH_PRINT)
                             addOption("--no-simulate")
