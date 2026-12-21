@@ -36,6 +36,7 @@ internal object MusicFlowTrackFinalizer {
         (data?.get(key) as? JsonPrimitive)?.contentOrNull
 
     fun finish(context: Context, source: File, data: JsonObject, rename: Boolean,
+               onWarning: (String) -> Unit = {},
                progress: (String) -> Unit): File {
         if (Build.VERSION.SDK_INT < 26 || source.extension.lowercase(Locale.ROOT) !in extensions)
             return source
@@ -51,7 +52,10 @@ internal object MusicFlowTrackFinalizer {
                 val match = MusicFlowDiscography.resolve(VideoInfo(title = tags.title(), artist = artist,
                     track = tags.title(), duration = field(data, "duration")?.toDoubleOrNull()))
                 tags = tags.withMatch(match)
+                if (match == null) onWarning("catalog: no verified match")
             } catch (e: Exception) {
+                if (e is java.util.concurrent.CancellationException || e is InterruptedException) throw e
+                onWarning("catalog: " + e.javaClass.simpleName)
                 Log.w(TAG, "Catalog unavailable; retaining source metadata")
             }
         }
@@ -110,7 +114,10 @@ internal object MusicFlowTrackFinalizer {
                 try {
                     Files.move(output.toPath(), destination.toPath())
                     if (!destination.isFile || destination.length() == 0L) throw IOException("Cannot publish audio")
-                    if (!source.delete()) Log.w(TAG, "Tagged copy published; original retained")
+                    if (!source.delete()) {
+                        onWarning("publish-file: original also retained")
+                        Log.w(TAG, "Tagged copy published; original retained")
+                    }
                     progress("MusicFlow: archivo renombrado y verificado")
                     return destination
                 } catch (e: java.nio.file.FileAlreadyExistsException) {
@@ -122,7 +129,10 @@ internal object MusicFlowTrackFinalizer {
             Thread.currentThread().interrupt()
             Log.w(TAG, "Tag processing interrupted; retaining original")
             progress("MusicFlow: etiquetas interrumpidas en " + phase + "; audio conservado")
+            throw e
         } catch (e: Exception) {
+            if (e is java.util.concurrent.CancellationException) throw e
+            onWarning(phase + ": " + e.javaClass.simpleName)
             Log.w(TAG, MusicFlowDiagnostic.report(e, phase))
             progress("MusicFlow: etiquetas no verificadas en " + phase + " (" + e.javaClass.simpleName + "); audio conservado")
         } finally {
