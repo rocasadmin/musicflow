@@ -683,9 +683,7 @@ object DownloadUtil {
             val request = YoutubeDLRequest(url)
             val pathBuilder = StringBuilder()
             val outputBuilder = StringBuilder()
-            var musicflowStage: MusicFlowDiscography.Stage? = null
-            // Ordinary audio-only downloads preserve the source bitstream. Optional
-            // enrichment is a separate stage, so it cannot prevent publication.
+            // Ordinary audio-only downloads preserve the source bitstream.
             val preserveOriginal = extractAudio && !convertAudio && formatIdString.isEmpty() &&
                 !useCustomAudioPreset && !formatSorting && !privateMode && !privateDirectory &&
                 !sdcard && !splitByChapter && videoClips.isEmpty() && !downloadSubtitle &&
@@ -778,26 +776,10 @@ object DownloadUtil {
                         pathBuilder.append("/${videoInfo.extractorKey}")
                     }
 
-                    if (MUSICFLOW_DISCOGRAPHY.getBoolean() && embedMetadata && convertAudio &&
-                        audioConvertFormat in setOf(CONVERT_MP3, CONVERT_M4A) &&
-                        (extractAudio || videoInfo.vcodec == "none") &&
-                        !privateMode && !privateDirectory && !sdcard && !splitByChapter &&
-                        videoClips.isEmpty() && !downloadSubtitle && !createThumbnail &&
-                        !sponsorBlock && newTitle.isEmpty() && formatIdString.isEmpty()
-                    ) {
-                        runCatching { MusicFlowDiscography.resolve(videoInfo) }.onFailure { Log.w(TAG, "MusicFlow metadata unavailable", it) }.getOrNull()?.let { match ->
-                            musicflowStage = runCatching {
-                                MusicFlowDiscography.createStage(
-                                    File(pathBuilder.toString()), match,
-                                    playlistItem.takeIf { it > 0 } ?: videoInfo.playlistIndex ?: 0,
-                                )
-                            }.getOrNull()
-                        }
-                    }
                     if (sdcard) {
                         addOption("-P", context.getSdcardTempDir(videoInfo.id).absolutePath)
                     } else {
-                        addOption("-P", musicflowStage?.dir?.absolutePath ?: pathBuilder.toString())
+                        addOption("-P", pathBuilder.toString())
                     }
 
                     videoClips.forEach {
@@ -818,10 +800,13 @@ object DownloadUtil {
                     }
 
                     val output =
-                        if (musicflowStage != null) {
-                            "%(id)s.%(ext)s"
-                        } else if (splitByChapter) {
+                        if (splitByChapter) {
                             OUTPUT_TEMPLATE_SPLIT
+                        } else if (preserveOriginal &&
+                            outputTemplate == OUTPUT_TEMPLATE_ID &&
+                            OriginalAudioPolicy.canNormalizeName(videoInfo.artist, videoInfo.track, videoInfo.title)
+                        ) {
+                            OriginalAudioPolicy.NORMALIZED_OUTPUT
                         } else if (videoClips.isEmpty()) {
                             outputTemplate
                         } else {
@@ -861,22 +846,6 @@ object DownloadUtil {
                     check(finalPaths.isNotEmpty()) { "MusicFlow: engine did not report a verified final audio file" }
                     MediaScannerConnection.scanFile(context, finalPaths.toTypedArray(), null, null)
                     insertInfoIntoDownloadHistory(videoInfo, finalPaths)
-                }
-            }
-            musicflowStage?.let { stage ->
-                return runCatching {
-                    val finished = try {
-                        MusicFlowDiscography.finish(context, stage)
-                    } catch (e: Exception) {
-                        if (Thread.currentThread().isInterrupted || e is kotlinx.coroutines.CancellationException) throw e
-                        Log.w(TAG, "MusicFlow enrichment failed; recovering original audio", e)
-                        MusicFlowDiscography.recoverOriginal(stage)
-                    }
-                    MediaScannerConnection.scanFile(context, arrayOf(finished.absolutePath), null, null)
-                    insertInfoIntoDownloadHistory(
-                        videoInfo.copy(title = stage.match.title(), uploader = stage.match.artist()),
-                        listOf(finished.absolutePath),
-                    )
                 }
             }
             return onFinishDownloading(

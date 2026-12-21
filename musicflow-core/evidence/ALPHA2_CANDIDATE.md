@@ -1,0 +1,7 @@
+# MusicFlow v0.1.0-alpha.2 — experimental build
+
+Candidate from 842c459b2b6080ec90c168d79d62c41e5459c6d2 (independent), importing eight reviewed files from Copilot PR #1 head 0750b83df63be6337af0f1d7894bc03ff84ea94f. Retains Android SDK setup and engine 0.18.1 of base; new version 0.1.0-alpha.2, base code 200000200 (ARM64 200000202). No model download or discography enrichment in default download path. Conservative source-confirmed artist/title naming; custom templates unchanged. Legacy optional AI code/dependency remains. No forced transcoding. Original source and previous installs remain untouched.
+
+User device evidence: on motor 0.18.1 QuickJS detected, but yt-dlp stable 2025.11.12 and EJS 0.3.1 were used despite newer UI version. Playlist recognized four items; download-stage HTTP 403. These are compatibility symptoms, not a confirmed cause. Alpha.2 is an experimental naming build; no extractor update, live log UI or 403 correction is claimed. Check actual runtime and use only authorized downloads. Do not remove user data or override access restrictions. Cross-version duplicate protection remains unverified.
+
+Run standard public-repository Ubuntu CI on candidate branch, verify APK identity, signature and SHA-256, and device test. Local javac unavailable in this environment; Java tests to be run by CI. Prior PR synthetic tests reported passed. Do not label as stable without Android acceptance.

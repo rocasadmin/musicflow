@@ -25,6 +25,13 @@ public class OriginalAudioPolicyTest {
         check(!OriginalAudioPolicy.canLabelSourceLossless("opus", true), "no lossy lossless claim");
         check(OriginalAudioPolicy.canLabelSourceLossless("flac", true), "verified lossless provenance");
         check(OriginalAudioPolicy.codecFidelity(null) == OriginalAudioPolicy.Fidelity.UNKNOWN, "unknown codec");
+        check(OriginalAudioPolicy.canNormalizeName("Artist", "Song (Live Remix)", "Song (Live Remix)"), "preserve version");
+        check(!OriginalAudioPolicy.canNormalizeName("Artist", "Song", "Artist - Song"), "do not duplicate artist");
+        check(!OriginalAudioPolicy.canNormalizeName("Artist", "Song", "Song (Live)"), "do not lose qualifier");
+        check(!OriginalAudioPolicy.canNormalizeName(null, "Song", "Song"), "missing artist");
+        check(!OriginalAudioPolicy.canNormalizeName("Artist", "", "Song"), "missing track");
+        check(!OriginalAudioPolicy.canNormalizeName(" Artist ", "Song", "Song"), "ambiguous artist");
+        check(!OriginalAudioPolicy.canNormalizeName("Artist", "x".repeat(181), "x".repeat(181)), "long name");
         java.nio.file.Path root = java.nio.file.Files.createTempDirectory("musicflow-audio");
         java.io.File audio = root.resolve("source.opus").toFile();
         java.nio.file.Files.write(audio.toPath(), new byte[] {1, 2, 3});
