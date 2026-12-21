@@ -462,4 +462,5 @@
     <string name="musicflow_organizer_error">No se completó la identificación. Inténtalo más tarde.</string>
     <string name="musicflow_local_ai">IA local para carátulas</string>
     <string name="musicflow_local_ai_desc">Usa MiniLM sin conexión para priorizar ediciones y sencillos verificados. No genera imágenes ni usa servicios de IA de pago.</string>
+    <string name="musicflow_completed_with_warnings">Audio guardado; %1$d advertencia(s) de procesamiento</string>
 </resources>
