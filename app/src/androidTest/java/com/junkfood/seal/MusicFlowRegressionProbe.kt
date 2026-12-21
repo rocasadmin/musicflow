@@ -95,6 +95,41 @@ class MusicFlowRegressionProbe {
         assertTrue("A/B run: alpha3=${a.isSuccess}; alpha4=${b.isSuccess}", a.isSuccess && b.isSuccess)
     }
 
+    @Test fun controlledTwoTrackPlaylist_A_B() {
+        init()
+        val audio = android.util.Base64.decode(
+            "T2dnUwACAAAAAAAAAADBmFDUAAAAANlhqXUBE09wdXNIZWFkAQE4AYC7AAAAAABPZ2dTAAAAAAAAAAAAAMGYUNQBAAAAeBRCdwE9T3B1c1RhZ3MMAAAATGF2ZjYxLjcuMTAzAQAAAB0AAABlbmNvZGVyPUxhdmM2MS4xOS4xMDEgbGlib3B1c09nZ1MABLgmAAAAAAAAwZhQ1AIAAABNma9ACwMDAwMDAwMDAwMD+P/++P/++P/++P/++P/++P/++P/++P/++P/++P/++P/+",
+            android.util.Base64.DEFAULT)
+        ServerSocket(0, 16, InetAddress.getByName("127.0.0.1")).use { server ->
+            val worker = thread(isDaemon = true, name = "mf-playlist-fixture") {
+                while (!server.isClosed) {
+                    try {
+                        server.accept().use { socket ->
+                            socket.soTimeout = 5000
+                            val reader = socket.getInputStream().bufferedReader()
+                            val first = reader.readLine().orEmpty()
+                            while (!reader.readLine().isNullOrEmpty()) {}
+                            val isAudio = first.contains(".opus")
+                            val body = if (isAudio) audio else ("""<!doctype html><html><head><title>MusicFlow synthetic playlist</title></head><body><audio controls><source src="http://127.0.0.1:${server.localPort}/a.opus" type="audio/ogg"></audio><audio controls><source src="http://127.0.0.1:${server.localPort}/b.opus" type="audio/ogg"></audio></body></html>""").toByteArray()
+                            val type = if (isAudio) "audio/ogg" else "text/html"
+                            socket.getOutputStream().apply {
+                                write("HTTP/1.1 200 OK\r\nContent-Type: $type\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                                if (!first.startsWith("HEAD ")) write(body)
+                                flush()
+                            }
+                        }
+                    } catch (_: Exception) { if (server.isClosed) break }
+                }
+            }
+            try {
+                val url = "http://127.0.0.1:${server.localPort}/playlist.html"
+                val a = runCatching { runSuccess(url, false, 2, "controlled-playlist") }
+                val b = runCatching { runSuccess(url, true, 2, "controlled-playlist") }
+                assertTrue("Playlist A/B: alpha3=${a.isSuccess}; alpha4=${b.isSuccess}", a.isSuccess && b.isSuccess)
+            } finally { server.close(); worker.join(2000) }
+        }
+    }
+
     @Test fun controlledHttp403_A_B() {
         init()
         ServerSocket(0, 16, InetAddress.getByName("127.0.0.1")).use { server ->
