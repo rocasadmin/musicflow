@@ -1,0 +1,7 @@
+# Alpha.5 architecture candidate (21 Dec 2026)
+
+Baseline: alpha.4 was accepted by Enrique on Android 15 ARM64 for complete playlist, track download, normalized filenames, AIMP playback and artist/title metadata. Intermittent errors remain. Diagnostic parent eb6cf49ac4d7402e75f43ab30f7e519087208121 passed build 50817137997; no device acceptance of diagnostics yet.
+
+Changes: retain original downloader arguments/dependencies. Separate verified file, optional metadata, media scan scheduling and confirmed history insertion into TrackCompletionPipeline. Each stage reports warnings independently; cancellation propagates, missing/invalid audio remains a hard failure. If metadata enrichment fails, original must still pass verification before fallback. Existing legacy Result<List<String>> API remains adapter; Downloader consumes typed DownloadOutcome and shows audio-saved warning count. Underlying engine failures are still failures; no attempt to infer success from unverified files. Media scan is scheduled, not proof Android indexed the file. Success diagnostics currently go to app logcat; copyable warning reports in UI and durable pending-stage queue are follow-up work. No artwork/remote lookup changes, no new server, no dependency changes.
+
+Tests: TrackCompletionPipelineTest exercises simulated failure and missing-file scenarios. CI and real-device validation pending at time of this entry. No claim that all errors or 403 are resolved.
