@@ -27,6 +27,12 @@ class MusicFlowRegressionProbe {
     private val engine = YoutubeDL.getInstance()
     private val authorized = "https://raw.githubusercontent.com/mdn/webaudio-examples/5582dbc39f241117c27c516b21243b041dc69fcb/audio-param/viper.ogg"
     private fun init() {
+        val elf = File(context.applicationInfo.nativeLibraryDir, "libffmpeg.so")
+        val header = ByteArray(20)
+        elf.inputStream().use { assertEquals(20, it.read(header)) }
+        val machine = (header[18].toInt() and 255) or ((header[19].toInt() and 255) shl 8)
+        Log.i(tag, "App FFmpeg ELF machine=$machine (183=AArch64); process=${System.getProperty("os.arch")}; deviceABIs=${android.os.Build.SUPPORTED_ABIS.joinToString(",")}")
+        assertEquals("ARM64-only package required", 183, machine)
         engine.init(context)
         FFmpeg.init(context)
         val v = runCatching {
@@ -61,9 +67,11 @@ class MusicFlowRegressionProbe {
     private fun runSuccess(url: String, alpha4: Boolean, expected: Int, source: String) {
         val root = File(context.cacheDir, "mf-ab-" + UUID.randomUUID()).apply { mkdirs() }
         val label = if (alpha4) "alpha4" else "alpha3"
+        var stage = "engine-download"
         try {
             val out = engine.execute(request(url, root, alpha4, expected > 1),
                 "mf-" + UUID.randomUUID(), null).out
+            stage = "parse-output"
             val paths = out.lineSequence().filter { it.startsWith(OriginalAudioPolicy.PATH_MARKER) }
                 .map { (Json.parseToJsonElement(it.removePrefix(OriginalAudioPolicy.PATH_MARKER)) as JsonPrimitive).content }
                 .map { OriginalAudioPolicy.verifiedOutput(root, it) }.distinct().toList()
@@ -74,16 +82,24 @@ class MusicFlowRegressionProbe {
             if (alpha4) {
                 assertEquals(expected, tracks.size)
                 for (path in paths) {
+                    stage = "metadata-path-match"
+                    val rawMatched = tracks.any { MusicFlowTrackFinalizer.field(it, "filepath") == path.absolutePath }
                     val data = requireNotNull(tracks.firstOrNull {
-                        MusicFlowTrackFinalizer.field(it, "filepath") == path.absolutePath
-                    })
-                    val finalFile = MusicFlowTrackFinalizer.finish(context, path, data, false) {}
+                        MusicFlowTrackFinalizer.field(it, "filepath")?.let { reported ->
+                            runCatching { OriginalAudioPolicy.verifiedOutput(root, reported).absolutePath == path.absolutePath }.getOrDefault(false)
+                        } == true
+                    }) { "Metadata path did not match after canonicalization" }
+                    Log.i(tag, "$label $source: rawPathMatch=$rawMatched canonicalMatch=true")
+                    stage = "finalizer"
+                    val finalFile = MusicFlowTrackFinalizer.finish(context, path, data, false) { message ->
+                        Log.i(tag, "$label $source: finalizer=$message")
+                    }
                     assertTrue(finalFile.isFile && finalFile.length() > 0)
                 }
             }
             Log.i(tag, "$label $source: PASS")
         } catch (t: Throwable) {
-            Log.e(tag, "$label $source: FAIL class=${t.javaClass.simpleName} http403=${t.message.orEmpty().contains("403")} nullMessage=${t.message == null}")
+            Log.e(tag, "$label $source: FAIL stage=$stage class=${t.javaClass.simpleName} location=${t.stackTrace.firstOrNull()?.methodName}:${t.stackTrace.firstOrNull()?.lineNumber} http403=${t.message.orEmpty().contains("403")} nullMessage=${t.message == null}")
             throw t
         } finally { root.deleteRecursively() }
     }
