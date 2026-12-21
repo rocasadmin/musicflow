@@ -752,7 +752,7 @@ object DownloadUtil {
                             addOption("--audio-format", "best")
                             addOption("--postprocessor-args", "ExtractAudio+ffmpeg_o:-c:a copy")
                             addOption("--no-overwrites")
-                            addOption("--print", OriginalAudioPolicy.PATH_PRINT)
+                            addOption("--print", OriginalAudioPolicy.PATH_PRINT + "\n" + MusicFlowTrackFinalizer.PRINT.removePrefix("after_move:"))
                             addOption("--no-simulate")
                             addOption("--progress")
                         } else {
@@ -841,14 +841,38 @@ object DownloadUtil {
                 }.getOrThrow()
             if (preserveOriginal) {
                 return runCatching {
+                    val root = File(pathBuilder.toString())
+                    val perTrack = downloadResponse.out.lineSequence()
+                        .filter { it.startsWith(MusicFlowTrackFinalizer.MARKER) }
+                        .mapNotNull { MusicFlowTrackFinalizer.read(it) }
+                        .mapNotNull { data ->
+                            MusicFlowTrackFinalizer.field(data, "filepath")?.let { path ->
+                                runCatching { OriginalAudioPolicy.verifiedOutput(root, path).absolutePath to data }.getOrNull()
+                            }
+                        }.toMap()
                     val finalPaths = downloadResponse.out.lineSequence()
                         .filter { it.startsWith(OriginalAudioPolicy.PATH_MARKER) }
                         .map { jsonFormat.decodeFromString<String>(it.removePrefix(OriginalAudioPolicy.PATH_MARKER)) }
-                        .map { OriginalAudioPolicy.verifiedOutput(File(pathBuilder.toString()), it).absolutePath }
+                        .map { OriginalAudioPolicy.verifiedOutput(root, it).absolutePath }
                         .distinct().toList()
                     check(finalPaths.isNotEmpty()) { "MusicFlow: engine did not report a verified final audio file" }
-                    MediaScannerConnection.scanFile(context, finalPaths.toTypedArray(), null, null)
-                    insertInfoIntoDownloadHistory(videoInfo, finalPaths)
+                    finalPaths.map { path ->
+                        val data = perTrack[path]
+                        val finished = if (data == null) File(path) else MusicFlowTrackFinalizer.finish(
+                            context, File(path), data, !restrictFilenames &&
+                                (outputTemplate == OUTPUT_TEMPLATE_ID || outputTemplate == OUTPUT_TEMPLATE_DEFAULT)
+                        ) { status -> progressCallback?.invoke(99f, 0L, status) }
+                        val result = finished.absolutePath
+                        MediaScannerConnection.scanFile(context, listOf(path, result).distinct().toTypedArray(), null, null)
+                        val actualInfo = if (data == null) videoInfo else videoInfo.copy(
+                            id = MusicFlowTrackFinalizer.field(data, "id") ?: videoInfo.id,
+                            title = MusicFlowTrackFinalizer.field(data, "title") ?: videoInfo.title,
+                            uploader = MusicFlowTrackFinalizer.field(data, "artist") ?: MusicFlowTrackFinalizer.field(data, "uploader"),
+                            webpageUrl = MusicFlowTrackFinalizer.field(data, "webpage_url") ?: videoInfo.webpageUrl
+                        )
+                        insertInfoIntoDownloadHistory(actualInfo, listOf(result))
+                        result
+                    }
                 }
             }
             return onFinishDownloading(

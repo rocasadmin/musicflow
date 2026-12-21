@@ -60,6 +60,30 @@ class MusicFlowDeviceTest {
         } finally { root.deleteRecursively() }
     }
 
+    @Test fun opusTagsAndFilenamePreserveCompressedAudio() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        FFmpeg.init(context)
+        val root = File(context.cacheDir, "musicflow-opus-" + UUID.randomUUID())
+        assertTrue(root.mkdirs())
+        val fixture = android.util.Base64.decode(
+            "T2dnUwACAAAAAAAAAADBmFDUAAAAANlhqXUBE09wdXNIZWFkAQE4AYC7AAAAAABPZ2dTAAAAAAAAAAAAAMGYUNQBAAAAeBRCdwE9T3B1c1RhZ3MMAAAATGF2ZjYxLjcuMTAzAQAAAB0AAABlbmNvZGVyPUxhdmM2MS4xOS4xMDEgbGlib3B1c09nZ1MABLgmAAAAAAAAwZhQ1AIAAABNma9ACwMDAwMDAwMDAwMD+P/++P/++P/++P/++P/++P/++P/++P/++P/++P/++P/+",
+            android.util.Base64.DEFAULT)
+        val data = kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"title":"Synthetic Artist - Synthetic Track (Official Video)","album":"Synthetic Album","release_year":2001,"track_number":2}"""
+        ) as kotlinx.serialization.json.JsonObject
+        try {
+            val source = File(root, "Synthetic Track [id].opus").apply { writeBytes(fixture) }
+            val first = com.junkfood.seal.util.MusicFlowTrackFinalizer.finish(context, source, data, true) {}
+            assertEquals("Synthetic Artist - Synthetic Track.opus", first.name)
+            assertFalse(source.exists())
+            val previous = first.readBytes()
+            val source2 = File(root, "Synthetic Track [id2].opus").apply { writeBytes(fixture) }
+            val second = com.junkfood.seal.util.MusicFlowTrackFinalizer.finish(context, source2, data, true) {}
+            assertEquals("Synthetic Artist - Synthetic Track (1).opus", second.name)
+            assertArrayEquals(previous, first.readBytes())
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun identityAndOrganizerAreRegistered() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertTrue(context.packageName.startsWith("com.rocasadmin.musicflow"))
