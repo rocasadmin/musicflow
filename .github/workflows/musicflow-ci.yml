@@ -1,7 +1,7 @@
 name: MusicFlow Android integration CI
 on:
   push:
-    branches: [musicflow/development, musicflow/independent, musicflow/alpha2-candidate]
+    branches: [musicflow/development, musicflow/independent, musicflow/alpha2-candidate, musicflow/alpha3-candidate]
   workflow_dispatch:
 permissions:
   contents: read
