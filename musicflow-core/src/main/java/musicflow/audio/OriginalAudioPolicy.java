@@ -34,6 +34,8 @@ public final class OriginalAudioPolicy {
 
     public static List<String> downloadArguments(boolean playlist) {
         return Arrays.asList("--format", FORMAT, playlist ? "--yes-playlist" : "--no-playlist",
+                "--extract-audio", "--audio-format", "best",
+                "--postprocessor-args", "ExtractAudio+ffmpeg_o:-c:a copy",
                 "--no-overwrites", "--print", PATH_PRINT, "--no-simulate", "--progress");
     }
 
@@ -48,7 +50,7 @@ public final class OriginalAudioPolicy {
                 || !target.isFile() || target.length() <= 0)
             throw new IOException("Missing or out-of-directory audio output");
         String name = target.getName().toLowerCase(Locale.ROOT);
-        if (name.endsWith(".part") || name.endsWith(".tmp") || name.endsWith(".ytdl"))
+        if (name.endsWith(".webm") || name.endsWith(".part") || name.endsWith(".tmp") || name.endsWith(".ytdl"))
             throw new IOException("Incomplete audio output");
         return target;
     }
