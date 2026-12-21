@@ -47,6 +47,7 @@ import kotlinx.serialization.json.Json
 import java.util.Locale
 import musicflow.audio.OriginalAudioPolicy
 import musicflow.audio.MusicFlowDiagnostic
+import musicflow.audio.TrackCompletionPipeline
 import kotlin.coroutines.cancellation.CancellationException
 
 object DownloadUtil {
@@ -661,6 +662,9 @@ object DownloadUtil {
             )
         }
 
+    data class DownloadOutcome(val files: List<String>, val warnings: List<String> = emptyList())
+
+    // Compatibility adapter for existing callers; the UI consumes the structured outcome.
     @CheckResult
     fun downloadVideo(
         videoInfo: VideoInfo? = null,
@@ -669,7 +673,18 @@ object DownloadUtil {
         taskId: String,
         downloadPreferences: DownloadPreferences,
         progressCallback: ((Float, Long, String) -> Unit)?,
-    ): Result<List<String>> {
+    ): Result<List<String>> = downloadVideoDetailed(videoInfo, playlistUrl, playlistItem, taskId,
+        downloadPreferences, progressCallback).map { it.files }
+
+    @CheckResult
+    fun downloadVideoDetailed(
+        videoInfo: VideoInfo? = null,
+        playlistUrl: String = "",
+        playlistItem: Int = 0,
+        taskId: String,
+        downloadPreferences: DownloadPreferences,
+        progressCallback: ((Float, Long, String) -> Unit)?,
+    ): Result<DownloadOutcome> {
         val diagnostic = MusicFlowDiagnostic.Trace()
         diagnostic.stage("prepare")
         diagnostic.event("playlist item: " + playlistItem)
@@ -847,7 +862,7 @@ object DownloadUtil {
                             videoInfo = videoInfo,
                             downloadPath = pathBuilder.toString(),
                             sdcardUri = sdcardUri,
-                        )
+                        ).map { DownloadOutcome(it) }
                     } else Result.failure(
                         if (th is YoutubeDL.CanceledException || th is CancellationException) th else diagnostic.failure(th)
                     )
@@ -866,41 +881,77 @@ object DownloadUtil {
                                 runCatching { OriginalAudioPolicy.verifiedOutput(root, path).absolutePath to data }.getOrNull()
                             }
                         }.toMap()
+                    val warnings = mutableListOf<String>()
                     val finalPaths = downloadResponse.out.lineSequence()
                         .filter { it.startsWith(OriginalAudioPolicy.PATH_MARKER) }
-                        .map { jsonFormat.decodeFromString<String>(it.removePrefix(OriginalAudioPolicy.PATH_MARKER)) }
-                        .map { OriginalAudioPolicy.verifiedOutput(root, it).absolutePath }
+                        .mapNotNull { line ->
+                            try {
+                                val path = jsonFormat.decodeFromString<String>(line.removePrefix(OriginalAudioPolicy.PATH_MARKER))
+                                OriginalAudioPolicy.verifiedOutput(root, path).absolutePath
+                            } catch (e: Exception) {
+                                if (e is CancellationException || e is InterruptedException) throw e
+                                warnings += "audio-path: " + e.javaClass.simpleName
+                                null
+                            }
+                        }
                         .distinct().toList()
                     diagnostic.event("verified audio files: " + finalPaths.size + "; metadata records: " + perTrack.size)
                     check(finalPaths.isNotEmpty()) { "MusicFlow: engine did not report a verified final audio file" }
-                    finalPaths.mapIndexed { index, path ->
+                    val completed = mutableListOf<String>()
+                    finalPaths.forEachIndexed { index, path ->
                         val data = perTrack[path]
-                        diagnostic.stage("finalize-track")
                         diagnostic.event("track " + (index + 1) + "/" + finalPaths.size + "; metadata matched: " + (data != null))
-                        val finished = if (data == null) File(path) else MusicFlowTrackFinalizer.finish(
-                            context, File(path), data, !restrictFilenames &&
-                                (outputTemplate == OUTPUT_TEMPLATE_ID || outputTemplate == OUTPUT_TEMPLATE_DEFAULT)
-                        ) { status ->
-                            diagnostic.event(status)
-                            progressCallback?.invoke(99f, 0L, status)
+                        try {
+                            val outcome = TrackCompletionPipeline.complete(root, File(path),
+                                { original ->
+                                    diagnostic.stage("metadata")
+                                    val trackWarnings = mutableListOf<String>()
+                                    val finished = if (data == null) {
+                                        trackWarnings += "metadata: no verified record"
+                                        original
+                                    } else MusicFlowTrackFinalizer.finish(
+                                        context, original, data, !restrictFilenames &&
+                                            (outputTemplate == OUTPUT_TEMPLATE_ID || outputTemplate == OUTPUT_TEMPLATE_DEFAULT),
+                                        onWarning = { trackWarnings += it }
+                                    ) { status ->
+                                        diagnostic.event(status)
+                                        progressCallback?.invoke(99f, 0L, status)
+                                    }
+                                    TrackCompletionPipeline.Metadata(finished, trackWarnings)
+                                },
+                                { original, finished ->
+                                    diagnostic.stage("media-scan")
+                                    MediaScannerConnection.scanFile(context,
+                                        listOf(original.absolutePath, finished.absolutePath).distinct().toTypedArray(), null, null)
+                                },
+                                { finished ->
+                                    diagnostic.stage("history")
+                                    val actualInfo = if (data == null) videoInfo else videoInfo.copy(
+                                        id = MusicFlowTrackFinalizer.field(data, "id") ?: videoInfo.id,
+                                        title = MusicFlowTrackFinalizer.field(data, "title") ?: videoInfo.title,
+                                        uploader = MusicFlowTrackFinalizer.field(data, "artist") ?: MusicFlowTrackFinalizer.field(data, "uploader"),
+                                        webpageUrl = MusicFlowTrackFinalizer.field(data, "webpage_url") ?: videoInfo.webpageUrl
+                                    )
+                                    DatabaseUtil.insertInfoForCompletion(actualInfo.toDownloadedVideoInfo(videoPath = finished.absolutePath))
+                                    diagnostic.event("history committed")
+                                })
+                            completed += outcome.file().absolutePath
+                            diagnostic.event("audio retained; bytes: " + outcome.file().length())
+                            outcome.warnings().forEach { warning ->
+                                warnings += "track " + (index + 1) + ": " + warning
+                                diagnostic.event("warning: " + warning)
+                            }
+                        } catch (e: Exception) {
+                            if (e is CancellationException || e is InterruptedException) throw e
+                            warnings += "track " + (index + 1) + " audio verification: " + e.javaClass.simpleName
+                            diagnostic.event("audio not verified for track " + (index + 1) + ": " + e.javaClass.simpleName)
                         }
-                        val result = finished.absolutePath
-                        diagnostic.event("audio exists: " + finished.isFile + "; bytes: " + finished.length())
-                        diagnostic.stage("media-scan")
-                        MediaScannerConnection.scanFile(context, listOf(path, result).distinct().toTypedArray(), null, null)
-                        val actualInfo = if (data == null) videoInfo else videoInfo.copy(
-                            id = MusicFlowTrackFinalizer.field(data, "id") ?: videoInfo.id,
-                            title = MusicFlowTrackFinalizer.field(data, "title") ?: videoInfo.title,
-                            uploader = MusicFlowTrackFinalizer.field(data, "artist") ?: MusicFlowTrackFinalizer.field(data, "uploader"),
-                            webpageUrl = MusicFlowTrackFinalizer.field(data, "webpage_url") ?: videoInfo.webpageUrl
-                        )
-                        diagnostic.stage("history-scheduled")
-                        insertInfoIntoDownloadHistory(actualInfo, listOf(result))
-                        result
-                    }.also {
-                        diagnostic.stage("completed")
-                        Log.i("MusicFlowDiagnostic", diagnostic.report())
                     }
+                    check(completed.isNotEmpty()) { "MusicFlow: no verified audio retained after completion" }
+                    warnings.forEach { diagnostic.event("warning: " + it) }
+                    diagnostic.stage(if (warnings.isEmpty()) "completed" else "completed-with-warnings")
+                    Log.i("MusicFlowDiagnostic", diagnostic.report())
+                    DownloadOutcome(completed, warnings)
                 }.fold(
                     onSuccess = { Result.success(it) },
                     onFailure = { th -> Result.failure(
@@ -914,7 +965,7 @@ object DownloadUtil {
                 videoInfo = videoInfo,
                 downloadPath = pathBuilder.toString(),
                 sdcardUri = sdcardUri,
-            )
+            ).map { DownloadOutcome(it) }
         }
     }
 
