@@ -2,6 +2,7 @@ package com.junkfood.seal
 
 import android.app.PendingIntent
 import android.util.Log
+import musicflow.audio.MusicFlowDiagnostic
 import androidx.annotation.CheckResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
@@ -378,14 +379,13 @@ object Downloader {
         Log.d(TAG, "notificationId: $notificationId")
 
         NotificationUtil.notifyProgress(notificationId = notificationId, title = videoInfo.title)
-        return DownloadUtil.downloadVideo(
+        return runCatching { DownloadUtil.downloadVideo(
                 videoInfo = videoInfo,
                 playlistUrl = playlistUrl,
                 playlistItem = playlistIndex,
                 downloadPreferences = preferences,
                 taskId = videoInfo.id + preferences.hashCode(),
             ) { progress, _, line ->
-                Log.d(TAG, line)
                 mutableTaskState.update { it.copy(progress = progress, progressText = line) }
                 NotificationUtil.notifyProgress(
                     notificationId = notificationId,
@@ -394,6 +394,9 @@ object Downloader {
                     title = videoInfo.title,
                     taskId = taskId,
                 )
+            } }.getOrElse {
+                if (it is CancellationException) throw it
+                Result.failure(it)
             }
             .onFailure {
                 manageDownloadError(
@@ -522,8 +525,9 @@ object Downloader {
         isTaskAborted: Boolean = true,
         notificationId: Int? = null,
     ) {
-        if (th is YoutubeDL.CanceledException) return
-        th.printStackTrace()
+        if (th is YoutubeDL.CanceledException || th is CancellationException) return
+        val report = MusicFlowDiagnostic.report(th, if (isFetchingInfo) "fetch-info" else "download/prepare")
+        Log.w("MusicFlowDiagnostic", report)
         val resId =
             if (isFetchingInfo) R.string.fetch_info_error_msg else R.string.download_error_msg
         ToastUtil.makeToastSuspend(context.getString(resId))
@@ -531,9 +535,9 @@ object Downloader {
         val notificationTitle = title ?: url
 
         if (isFetchingInfo) {
-            fetchInfoError(url = url.toString(), errorReport = th.message.toString())
+            fetchInfoError(url = url.toString(), errorReport = report)
         } else {
-            downloadError(url = url.toString(), errorReport = th.message.toString())
+            downloadError(url = url.toString(), errorReport = report)
         }
 
         notificationId?.let {
