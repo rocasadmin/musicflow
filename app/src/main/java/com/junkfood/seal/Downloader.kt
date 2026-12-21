@@ -379,7 +379,7 @@ object Downloader {
         Log.d(TAG, "notificationId: $notificationId")
 
         NotificationUtil.notifyProgress(notificationId = notificationId, title = videoInfo.title)
-        return runCatching { DownloadUtil.downloadVideo(
+        return runCatching { DownloadUtil.downloadVideoDetailed(
                 videoInfo = videoInfo,
                 playlistUrl = playlistUrl,
                 playlistItem = playlistIndex,
@@ -411,11 +411,13 @@ object Downloader {
             .onSuccess {
                 if (!isDownloadingPlaylist) finishProcessing()
                 val text =
-                    context.getString(
-                        if (it.isEmpty()) R.string.status_completed
+                    if (it.warnings.isNotEmpty()) context.getString(R.string.musicflow_completed_with_warnings, it.warnings.size)
+                    else context.getString(
+                        if (it.files.isEmpty()) R.string.status_completed
                         else R.string.download_finish_notification
                     )
-                FileUtil.createIntentForOpeningFile(it.firstOrNull()).run {
+                if (it.warnings.isNotEmpty()) ToastUtil.makeToastSuspend(text)
+                FileUtil.createIntentForOpeningFile(it.files.firstOrNull()).run {
                     NotificationUtil.finishNotification(
                         notificationId,
                         title = videoInfo.title,
@@ -431,7 +433,7 @@ object Downloader {
                             else null,
                     )
                 }
-            }
+            }.map { it.files }
     }
 
     fun downloadVideoInPlaylistByIndexList(
