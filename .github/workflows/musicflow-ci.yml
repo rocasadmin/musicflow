@@ -1,7 +1,7 @@
 name: MusicFlow Android integration CI
 on:
   push:
-    branches: [musicflow/development, musicflow/independent, musicflow/alpha2-candidate, musicflow/alpha3-candidate, musicflow/alpha4-candidate, musicflow/alpha5-diagnostics]
+    branches: [musicflow/development, musicflow/independent, musicflow/alpha2-candidate, musicflow/alpha3-candidate, musicflow/alpha4-candidate, musicflow/alpha5-diagnostics, musicflow/alpha5-architecture]
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,6 +38,7 @@ jobs:
           java -cp /tmp/musicflow-core musicflow.audio.OriginalAudioPolicyTest
           java -cp /tmp/musicflow-core musicflow.audio.TrackTagsTest
           java -cp /tmp/musicflow-core musicflow.audio.MusicFlowDiagnosticTest
+          java -cp /tmp/musicflow-core musicflow.audio.TrackCompletionPipelineTest
       - name: Assemble MusicFlow debug APK
         run: |
           chmod +x gradlew
