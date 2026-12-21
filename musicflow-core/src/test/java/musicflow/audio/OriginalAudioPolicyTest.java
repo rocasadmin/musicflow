@@ -13,8 +13,8 @@ public class OriginalAudioPolicyTest {
         check(single.contains("bestaudio") && single.contains("--no-playlist"), "single audio only");
         check(playlist.contains("--yes-playlist") && !playlist.contains("--no-playlist"), "playlist audio only");
         for (List<String> options : List.of(single, playlist)) {
-            check(!options.contains("--extract-audio") && !options.contains("--audio-format")
-                    && !options.contains("--recode-video") && !options.contains("--audio-quality"), "no forced conversion");
+            check(options.contains("--extract-audio") && options.contains("best") && options.contains("ExtractAudio+ffmpeg_o:-c:a copy")
+                    && !options.contains("--recode-video") && !options.contains("--audio-quality"), "stream-copy extraction only");
             check(options.contains("--no-simulate") && options.contains(OriginalAudioPolicy.PATH_PRINT), "actual output");
             check(options.contains("--no-overwrites"), "no overwrite");
         }
