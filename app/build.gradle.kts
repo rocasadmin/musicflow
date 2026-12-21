@@ -22,7 +22,7 @@ val abiFilterList = (properties["ABI_FILTERS"] as String).split(';')
 
 val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" to 4)
 
-val baseVersionName = "0.1.0-alpha.2"
+val baseVersionName = "0.1.0-alpha.3"
 val currentVersionCode = currentVersion.code.toInt()
 
 android {
@@ -53,8 +53,8 @@ android {
         applicationId = "com.rocasadmin.musicflow"
         minSdk = 24
         targetSdk = 35
-        versionCode = 200_000_200
-        check(versionCode == currentVersionCode + 10)
+        versionCode = 200_000_210
+        check(versionCode == currentVersionCode + 20)
 
         versionName = baseVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
