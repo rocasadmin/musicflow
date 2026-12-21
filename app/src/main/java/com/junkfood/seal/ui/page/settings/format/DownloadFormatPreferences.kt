@@ -50,8 +50,6 @@ import com.junkfood.seal.util.CUSTOM_COMMAND
 import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.DownloadUtil.toFormatSorter
 import com.junkfood.seal.util.EMBED_METADATA
-import com.junkfood.seal.util.MUSICFLOW_DISCOGRAPHY
-import com.junkfood.seal.util.MUSICFLOW_LOCAL_AI
 import com.junkfood.seal.util.EMBED_SUBTITLE
 import com.junkfood.seal.util.EXTRACT_AUDIO
 import com.junkfood.seal.util.FORMAT_SELECTION
@@ -86,8 +84,6 @@ fun DownloadFormatPreferences(onNavigateBack: () -> Unit, navigateToSubtitlePage
     val embedSubtitle by EMBED_SUBTITLE.booleanState
     var remuxToMkv by MERGE_OUTPUT_MKV.booleanState
     var embedMetadata by EMBED_METADATA.booleanState
-    var discography by MUSICFLOW_DISCOGRAPHY.booleanState
-    var localArtworkAi by MUSICFLOW_LOCAL_AI.booleanState
 
     var showAudioFormatDialog by remember { mutableStateOf(false) }
     var showAudioQualityDialog by remember { mutableStateOf(false) }
@@ -188,32 +184,6 @@ fun DownloadFormatPreferences(onNavigateBack: () -> Unit, navigateToSubtitlePage
                         onClick = {
                             embedMetadata = !embedMetadata
                             EMBED_METADATA.updateBoolean(embedMetadata)
-                        },
-                    )
-                }
-                item {
-                    PreferenceSwitch(
-                        title = stringResource(R.string.musicflow_discography),
-                        description = stringResource(R.string.musicflow_discography_desc),
-                        icon = Icons.Outlined.MusicNote,
-                        enabled = embedMetadata && convertAudio && audioSwitch && !isCustomCommandEnabled,
-                        isChecked = discography,
-                        onClick = {
-                            discography = !discography
-                            MUSICFLOW_DISCOGRAPHY.updateBoolean(discography)
-                        },
-                    )
-                }
-                item {
-                    PreferenceSwitch(
-                        title = stringResource(R.string.musicflow_local_ai),
-                        description = stringResource(R.string.musicflow_local_ai_desc),
-                        icon = Icons.Outlined.MusicNote,
-                        enabled = discography && embedMetadata && convertAudio && audioSwitch && !isCustomCommandEnabled,
-                        isChecked = localArtworkAi,
-                        onClick = {
-                            localArtworkAi = !localArtworkAi
-                            MUSICFLOW_LOCAL_AI.updateBoolean(localArtworkAi)
                         },
                     )
                 }

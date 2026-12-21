@@ -19,6 +19,18 @@ public final class OriginalAudioPolicy {
     public static final String FORMAT = "bestaudio";
     public static final String PATH_MARKER = "MUSICFLOW_FINAL_PATH:";
     public static final String PATH_PRINT = "after_move:" + PATH_MARKER + "%(filepath)j";
+    public static final String NORMALIZED_OUTPUT =
+            "%(artist)s - %(title)s [%(id)s].%(ext)s";
+
+    /** Normalize only when source title confirms both metadata fields without losing qualifiers. */
+    public static boolean canNormalizeName(String artist, String track, String title) {
+        if (artist == null || track == null || title == null) return false;
+        if (artist.trim().isEmpty() || track.trim().isEmpty() || title.trim().isEmpty()) return false;
+        if (!artist.equals(artist.trim()) || !track.equals(track.trim())) return false;
+        if ((artist + " - " + track).getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 180)
+            return false;
+        return title.equals(track);
+    }
 
     public static List<String> downloadArguments(boolean playlist) {
         return Arrays.asList("--format", FORMAT, playlist ? "--yes-playlist" : "--no-playlist",
