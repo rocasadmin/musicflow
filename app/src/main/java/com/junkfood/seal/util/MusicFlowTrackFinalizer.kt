@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import musicflow.audio.TrackTags
+import musicflow.audio.MusicFlowDiagnostic
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -59,6 +60,7 @@ internal object MusicFlowTrackFinalizer {
         progress("MusicFlow: escribiendo metadatos sin recodificar")
         val parent = source.parentFile ?: return source
         var dir: File? = null
+        var phase = "temporary-output"
         try {
             val work = Files.createTempDirectory(parent.toPath(), ".musicflow-tags-").toFile()
             dir = work
@@ -67,9 +69,11 @@ internal object MusicFlowTrackFinalizer {
                 "-map", "0", "-c", "copy", "-map_metadata", "0")
             metadata.forEach { (key, value) -> args += listOf("-metadata", "$key=$value") }
             args += output.absolutePath
+            phase = "stream-copy-tags"
             run(context, "libffmpeg.so", args, work)
             if (!output.isFile || output.length() == 0L) throw IOException("No tagged audio")
             progress("MusicFlow: verificando etiquetas y audio original")
+            phase = "verify-tags"
             val probe = run(context, "libffprobe.so", listOf("-v", "error", "-show_entries",
                 "stream=codec_name,codec_type:stream_tags:format_tags", "-of", "json", output.absolutePath), work)
             val info = json.parseToJsonElement(probe) as? JsonObject ?: throw IOException("Missing probe")
@@ -89,7 +93,9 @@ internal object MusicFlowTrackFinalizer {
                 if (!value.matches(Regex("SHA256=[a-fA-F0-9]{64}"))) throw IOException("Cannot verify audio")
                 return value
             }
+            phase = "verify-audio-hash"
             if (audioHash(source) != audioHash(output)) throw IOException("Audio packet hash changed")
+            phase = "publish-file"
             val stem = if (rename) tags.fileStem() else null
             val target = if (stem == null) source else File(parent, "$stem.${source.extension}")
             if (target.canonicalFile == source.canonicalFile) {
@@ -115,9 +121,10 @@ internal object MusicFlowTrackFinalizer {
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
             Log.w(TAG, "Tag processing interrupted; retaining original")
-        } catch (_: Exception) {
-            Log.w(TAG, "Tag processing unavailable; retaining original audio")
-            progress("MusicFlow: no se pudieron verificar etiquetas; audio conservado")
+            progress("MusicFlow: etiquetas interrumpidas en " + phase + "; audio conservado")
+        } catch (e: Exception) {
+            Log.w(TAG, MusicFlowDiagnostic.report(e, phase))
+            progress("MusicFlow: etiquetas no verificadas en " + phase + " (" + e.javaClass.simpleName + "); audio conservado")
         } finally {
             dir?.deleteRecursively()
         }
