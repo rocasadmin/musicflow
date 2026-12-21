@@ -46,6 +46,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.Locale
 import musicflow.audio.OriginalAudioPolicy
+import musicflow.audio.MusicFlowDiagnostic
+import kotlin.coroutines.cancellation.CancellationException
 
 object DownloadUtil {
 
@@ -668,8 +670,11 @@ object DownloadUtil {
         downloadPreferences: DownloadPreferences,
         progressCallback: ((Float, Long, String) -> Unit)?,
     ): Result<List<String>> {
+        val diagnostic = MusicFlowDiagnostic.Trace()
+        diagnostic.stage("prepare")
+        diagnostic.event("playlist item: " + playlistItem)
         if (videoInfo == null)
-            return Result.failure(Throwable(context.getString(R.string.fetch_info_error_msg)))
+            return Result.failure(diagnostic.failure(Throwable(context.getString(R.string.fetch_info_error_msg))))
 
         with(downloadPreferences) {
             val url =
@@ -677,7 +682,7 @@ object DownloadUtil {
                     videoInfo.originalUrl
                         ?: videoInfo.webpageUrl
                         ?: return Result.failure(
-                            Throwable(context.getString(R.string.fetch_info_error_msg))
+                            diagnostic.failure(Throwable(context.getString(R.string.fetch_info_error_msg)))
                         )
                 }
             val request = YoutubeDLRequest(url)
@@ -688,6 +693,8 @@ object DownloadUtil {
                 !useCustomAudioPreset && !formatSorting && !privateMode && !privateDirectory &&
                 !sdcard && !splitByChapter && videoClips.isEmpty() && !downloadSubtitle &&
                 !createThumbnail && !sponsorBlock && newTitle.isEmpty()
+            diagnostic.event("preserve original audio: " + preserveOriginal + "; detailed output: " + debug)
+            diagnostic.cachedVersion(runCatching { YoutubeDL.getInstance().version(context) }.getOrNull())
 
             val downloadResponse = request
                 .apply {
@@ -818,11 +825,15 @@ object DownloadUtil {
 
                     addOption("-o", outputBuilder.append(output).toString())
 
-                    for (s in request.buildCommand()) Log.d(TAG, s)
+                    diagnostic.event("request prepared; command arguments omitted")
                 }
                 .runCatching {
+                    diagnostic.stage("engine-download")
                     YoutubeDL.getInstance()
-                        .execute(request = this, processId = taskId, callback = progressCallback)
+                        .execute(request = this, processId = taskId, callback = { progress, speed, line ->
+                            diagnostic.progress(progress, line)
+                            progressCallback?.invoke(progress, speed, line)
+                        })
                 }
                 .onFailure { th ->
                     return if (
@@ -837,10 +848,15 @@ object DownloadUtil {
                             downloadPath = pathBuilder.toString(),
                             sdcardUri = sdcardUri,
                         )
-                    } else Result.failure(th)
+                    } else Result.failure(
+                        if (th is YoutubeDL.CanceledException || th is CancellationException) th else diagnostic.failure(th)
+                    )
                 }.getOrThrow()
+            diagnostic.stage("engine-returned")
+            downloadResponse.out.lineSequence().forEach { diagnostic.observe(it) }
             if (preserveOriginal) {
                 return runCatching {
+                    diagnostic.stage("parse-final-paths")
                     val root = File(pathBuilder.toString())
                     val perTrack = downloadResponse.out.lineSequence()
                         .filter { it.startsWith(MusicFlowTrackFinalizer.MARKER) }
@@ -855,14 +871,22 @@ object DownloadUtil {
                         .map { jsonFormat.decodeFromString<String>(it.removePrefix(OriginalAudioPolicy.PATH_MARKER)) }
                         .map { OriginalAudioPolicy.verifiedOutput(root, it).absolutePath }
                         .distinct().toList()
+                    diagnostic.event("verified audio files: " + finalPaths.size + "; metadata records: " + perTrack.size)
                     check(finalPaths.isNotEmpty()) { "MusicFlow: engine did not report a verified final audio file" }
-                    finalPaths.map { path ->
+                    finalPaths.mapIndexed { index, path ->
                         val data = perTrack[path]
+                        diagnostic.stage("finalize-track")
+                        diagnostic.event("track " + (index + 1) + "/" + finalPaths.size + "; metadata matched: " + (data != null))
                         val finished = if (data == null) File(path) else MusicFlowTrackFinalizer.finish(
                             context, File(path), data, !restrictFilenames &&
                                 (outputTemplate == OUTPUT_TEMPLATE_ID || outputTemplate == OUTPUT_TEMPLATE_DEFAULT)
-                        ) { status -> progressCallback?.invoke(99f, 0L, status) }
+                        ) { status ->
+                            diagnostic.event(status)
+                            progressCallback?.invoke(99f, 0L, status)
+                        }
                         val result = finished.absolutePath
+                        diagnostic.event("audio exists: " + finished.isFile + "; bytes: " + finished.length())
+                        diagnostic.stage("media-scan")
                         MediaScannerConnection.scanFile(context, listOf(path, result).distinct().toTypedArray(), null, null)
                         val actualInfo = if (data == null) videoInfo else videoInfo.copy(
                             id = MusicFlowTrackFinalizer.field(data, "id") ?: videoInfo.id,
@@ -870,11 +894,21 @@ object DownloadUtil {
                             uploader = MusicFlowTrackFinalizer.field(data, "artist") ?: MusicFlowTrackFinalizer.field(data, "uploader"),
                             webpageUrl = MusicFlowTrackFinalizer.field(data, "webpage_url") ?: videoInfo.webpageUrl
                         )
+                        diagnostic.stage("history-scheduled")
                         insertInfoIntoDownloadHistory(actualInfo, listOf(result))
                         result
+                    }.also {
+                        diagnostic.stage("completed")
+                        Log.i("MusicFlowDiagnostic", diagnostic.report())
                     }
-                }
+                }.fold(
+                    onSuccess = { Result.success(it) },
+                    onFailure = { th -> Result.failure(
+                        if (th is YoutubeDL.CanceledException || th is CancellationException) th else diagnostic.failure(th)
+                    ) }
+                )
             }
+            diagnostic.stage("finish-download")
             return onFinishDownloading(
                 preferences = this,
                 videoInfo = videoInfo,
