@@ -466,4 +466,5 @@
     <string name="musicflow_organizer_error">Could not complete identification. Try again later.</string>
     <string name="musicflow_local_ai">Local AI artwork ranking</string>
     <string name="musicflow_local_ai_desc">Uses offline MiniLM to rank verified editions and singles. No generated images or paid AI services.</string>
+    <string name="musicflow_completed_with_warnings">Audio saved; %1$d warning(s) in completion</string>
 </resources>
