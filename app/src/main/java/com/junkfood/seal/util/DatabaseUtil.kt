@@ -13,6 +13,7 @@ import com.junkfood.seal.database.objects.DownloadedVideoInfo
 import com.junkfood.seal.database.objects.OptionShortcut
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 object DatabaseUtil {
     private const val DATABASE_NAME = "app_database"
@@ -23,6 +24,12 @@ object DatabaseUtil {
         applicationScope.launch(Dispatchers.IO) {
             infoList.forEach { dao.insertInfoDistinctByPath(it) }
         }
+    }
+
+    // Existing download adapter is synchronous and runs off the UI thread. Wait for Room here so
+    // the completion pipeline can distinguish a committed history row from a database failure.
+    fun insertInfoForCompletion(info: DownloadedVideoInfo) {
+        runBlocking(Dispatchers.IO) { dao.insertInfoDistinctByPath(info) }
     }
 
     init {
