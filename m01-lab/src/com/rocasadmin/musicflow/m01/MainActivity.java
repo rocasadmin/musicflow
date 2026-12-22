@@ -76,6 +76,7 @@ public final class MainActivity extends Activity {
         states.put("Wikimedia Commons","Sin cuenta · archivos con licencia abierta");
         states.put("Jamendo",jamendoKey().isEmpty()?"Client ID opcional en Configurar":"Client ID configurado");
         states.put("Audius","Sin cuenta · catálogo y descargas habilitadas");
+        states.put("Spotify","Sin integración de catálogo · descarga directa no disponible");
         renderStatuses();
     }
     private int dp(float x){return (int)(getResources().getDisplayMetrics().density*x+0.5f);}
@@ -124,6 +125,7 @@ public final class MainActivity extends Activity {
         if(client.isEmpty())states.put("Jamendo","No configurado · Client ID gratuito opcional");
         else launch(gen,"Jamendo",()->Sources.jamendo(q,client));
         launch(gen,"Audius",()->Sources.audius(q));
+        states.put("Spotify","Sin integración de catálogo · descarga directa no disponible");
         cancelSearch.setEnabled(true);
         filter.setSelection(0);
         renderStatuses();render();renderCatalog(q);
@@ -208,7 +210,7 @@ public final class MainActivity extends Activity {
     private void renderCatalog(String q){
         catalog.removeAllViews();
         spaced(catalog,label("Otros catálogos",18,INK,true),10);
-        spaced(catalog,label("Abren las plataformas oficiales. No se promete descarga ni bitrate con cuentas gratuitas.",13,MUTED,false),5);
+        spaced(catalog,label("Abren las plataformas oficiales fuera de M01. Spotify no ofrece aquí resultados, archivos ni calidad verificable; la descarga directa no está disponible.",13,MUTED,false),5);
         String[][] sites={{"YouTube Music","https://music.youtube.com/search?q="+Sources.enc(q)},
             {"Spotify","https://open.spotify.com/search/"+Sources.enc(q)},
             {"Deezer","https://www.deezer.com/search/"+Sources.enc(q)},
