@@ -98,7 +98,7 @@ final class Acquisition {
                     if(f.containsKey(MediaFormat.KEY_SAMPLE_RATE))rate=f.getInteger(MediaFormat.KEY_SAMPLE_RATE);
                     if(f.containsKey(MediaFormat.KEY_CHANNEL_COUNT))channels=f.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
                     ex.selectTrack(i);
-                    if(ex.readSampleData(ByteBuffer.allocate(1024*1024),0)<=0)throw new IOException("Pista de audio sin muestras legibles");
+                    if(ex.readSampleData(ByteBuffer.allocateDirect(1024*1024),0)<=0)throw new IOException("Pista de audio sin muestras legibles");
                     break;
                 }
             }finally{ex.release();}
