@@ -62,7 +62,7 @@ public final class MainActivity extends Activity {
         sourceStats=vertical();spaced(content,sourceStats,16);
         summary=label("Escribe el título para comenzar.",16,INK,true);spaced(content,summary,14);
         filter=new Spinner(this);
-        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,new String[]{"Descargables primero","Todos los resultados","Internet Archive","Wikimedia Commons","Jamendo","Audius (catálogo)"});
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,new String[]{"Descargables primero","Todos los resultados","Internet Archive","Wikimedia Commons","Jamendo","Audius"});
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);filter.setAdapter(adapter);
         filter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
             public void onItemSelected(AdapterView<?> p,View v,int pos,long id){render();}
@@ -75,7 +75,7 @@ public final class MainActivity extends Activity {
         states.put("Internet Archive","Sin cuenta · archivos con licencia abierta");
         states.put("Wikimedia Commons","Sin cuenta · archivos con licencia abierta");
         states.put("Jamendo",jamendoKey().isEmpty()?"Client ID opcional en Configurar":"Client ID configurado");
-        states.put("Audius","Sin cuenta · catálogo");
+        states.put("Audius","Sin cuenta · catálogo y descargas habilitadas");
         renderStatuses();
     }
     private int dp(float x){return (int)(getResources().getDisplayMetrics().density*x+0.5f);}
