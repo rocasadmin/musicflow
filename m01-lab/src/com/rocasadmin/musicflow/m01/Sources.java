@@ -84,7 +84,9 @@ final class Sources {
     static String nameWithoutExt(String n){int i=n.lastIndexOf('.'); if(i>0)n=n.substring(0,i);return n.replace('_',' ').replaceAll("^.*/","");}
     static List<Candidate> archive(String q) throws Exception{
         // Search only audio items. Restrict direct offers to explicit open license metadata.
-        String query="mediatype:audio AND ("+q.replaceAll("[^\\p{L}\\p{N} ]"," ").trim()+")";
+        String cleaned=q.replaceAll("[^\\p{L}\\p{N} ]"," ").trim();
+        if(cleaned.isEmpty())return Collections.emptyList();
+        String query="mediatype:audio AND ("+String.join(" AND ", cleaned.split("\\s+"))+")";
         String endpoint="https://archive.org/advancedsearch.php?q="+enc(query)+"&fl%5B%5D=identifier&fl%5B%5D=title&rows=10&page=1&output=json";
         JSONArray docs=json(endpoint).getJSONObject("response").getJSONArray("docs");
         List<Candidate> out=new ArrayList<>();
@@ -146,6 +148,7 @@ final class Sources {
             String title=page.optString("title").replaceFirst("^File:","");
             String e=Quality.extension(title);if(!Quality.supported(e))continue;
             String license=meta(ext,"LicenseUrl"), shortLicense=meta(ext,"LicenseShortName");
+            if(license.startsWith("//creativecommons.org/"))license="https:"+license;
             if(!Quality.openLicense(license)&&!shortLicense.equalsIgnoreCase("Public domain")&&!shortLicense.equalsIgnoreCase("CC0"))continue;
             String download=safeHttps(info.optString("url"));if(download.isEmpty())continue;
             String artist=meta(ext,"Artist");if(artist.length()>160)artist=artist.substring(0,160);
@@ -191,9 +194,18 @@ final class Sources {
             String title=t.optString("title"), artist=u==null?"":u.optString("name");
             String permalink=t.optString("permalink");if(!permalink.startsWith("/")||permalink.startsWith("//"))continue;
             if(!Quality.matches(q,title+" "+artist))continue;
-            // Catalog only; never substitute the public stream as a download.
-            out.add(new Candidate("Audius",title,artist,"","Ficha del artista",
-                "https://audius.co"+permalink,"","Disponibilidad de descarga: consultar ficha","audius:"+t.optString("id"),-1,t.optDouble("duration",0),0));
+            // Advertise an official download only if permission and absence of gating are explicit.
+            String id=t.optString("id"), e=Quality.extension(t.optString("orig_filename"));
+            boolean free=t.optBoolean("is_downloadable",false)&&t.has("is_download_gated")&&!t.optBoolean("is_download_gated",true);
+            boolean original=t.optBoolean("is_original_available",false)&&Quality.supported(e);
+            if(free&&original&&id.matches("[A-Za-z0-9]+")){
+                out.add(new Candidate("Audius",title,artist,e,"Original indicado por el catálogo; calidad sin verificar",
+                    "https://audius.co"+permalink,"https://api.audius.co/v1/tracks/"+enc(id)+"/download?app_name=MusicFlowM01",
+                    "Descarga habilitada y sin bloqueo declarado; consultar ficha","audius:"+id,-1,t.optDouble("duration",0),0));
+            }else{
+                out.add(new Candidate("Audius",title,artist,"","Ficha del artista",
+                    "https://audius.co"+permalink,"","Disponibilidad de descarga: consultar ficha","audius:"+id,-1,t.optDouble("duration",0),0));
+            }
         }
         return out;
     }
