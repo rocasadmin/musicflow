@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">MusicFlow M01 Torrent Lab</string>
+    <string name="status">Torrent engine unavailable</string>
+    <string name="description">This standalone lab is a UI-only placeholder. It cannot open torrents or magnets, connect to peers, download, or upload. No transfers occur.</string>
+</resources>

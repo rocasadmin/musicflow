@@ -11,12 +11,19 @@ Standalone Android app (package com.rocasadmin.musicflow.m01, API 29–35). Does
 
 Build: Android SDK platform 35 and build-tools 35.0.0 + JDK 21, bash m01-lab/build.sh. CI validates policy tests, build, package and signature. Debug key generated per build; successive builds may need uninstall/reinstall (back up files if asked).
 
-## BitTorrent investigation — not implemented
+## BitTorrent investigation
 
 The existing APK is **not** a BitTorrent candidate. It has no torrent engine,
 magnet or torrent-file import, selective transfer, persistent torrent queue, or
 peer-sharing controls. Do not use its signature or checksum as evidence for
 the requested torrent APK.
+
+The isolated `torrent-app/` builds a separate, ABI-neutral debug APK containing
+an experimental Java queue and an explicit engine boundary. Its UI is not
+connected to the queue and it cannot transfer files. The engine double and
+controlled fixture exist only in the Java tests; they do not prove BitTorrent
+piece verification, real seeding, or Android device behaviour. See
+`torrent-app/README.md` for local build and evidence instructions.
 
 Component evaluation (upstream claims, not device-test results):
 
@@ -29,6 +36,14 @@ Component evaluation (upstream claims, not device-test results):
   dependencies and 16 KiB page-size compatibility, and include all applicable
   upstream and transitive license notices. ARM64 availability alone does not
   establish Android 15 compatibility.
+  The published [ARM64 Maven artifact](https://repo.maven.apache.org/maven2/org/libtorrent4j/libtorrent4j-android-arm64/2.1.0-39/)
+  was inspected separately: its native JAR SHA-256 is
+  `59aa4c32c0dc62c95e24c2e3fdf805624625a1f8214e2442fae492e381ecbbdc`;
+  its AArch64 ELF LOAD segments have 16 KiB alignment and directly require
+  `libdl.so`, `libm.so` and `libc.so`. This does not verify its provenance
+  against the source build or its execution on Android 15. Static dependencies
+  include code under additional licenses, including BSD-3-Clause, Apache-2.0
+  and MPL-2.0; the complete notice and source-obligation inventory is pending.
 - [LibreTorrent 4.1.1](https://github.com/proninyaroslav/libretorrent/tree/4.1.1):
   GPL-3.0 Android application based on libtorrent4j; its release provides an
   ARM64 APK. It is a useful reference for lifecycle and selective-download
